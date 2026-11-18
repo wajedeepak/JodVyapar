@@ -1,6 +1,8 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { authGuard, roleGuard, unsavedChangesGuard } from './core/auth/auth.guards';
+import { AuthService } from './core/auth/auth.service';
 import type { ComingSoonData } from './features/placeholders/coming-soon-page';
 
 /** Route data for the shared "Coming soon" placeholder page. */
@@ -34,13 +36,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
       },
       {
+        // Follows the active mode; the API checks the held role (Buyer for products, Seller for requirements).
         path: 'search',
         title: 'Search | JodVyapar',
-        ...comingSoon({
-          icon: 'search',
-          heading: 'Search is coming soon',
-          message: 'Soon you will search products and suppliers across India by category, city and state.',
-        }),
+        loadComponent: () => import('./features/search/search-page').then((m) => m.SearchPage),
       },
       {
         path: 'messages',
@@ -70,11 +69,24 @@ export const routes: Routes = [
         loadComponent: () => import('./features/catalog/product-form-page').then((m) => m.ProductFormPage),
       },
       {
+        path: 'my/products/:id/matches',
+        canActivate: [roleGuard('Seller')],
+        title: 'Matches for your product | JodVyapar',
+        data: { kind: 'product' },
+        loadComponent: () => import('./features/search/listing-matches-page').then((m) => m.ListingMatchesPage),
+      },
+      {
         path: 'products/:id/edit',
         canActivate: [roleGuard('Seller')],
         canDeactivate: [unsavedChangesGuard],
         title: 'Edit product | JodVyapar',
         loadComponent: () => import('./features/catalog/product-form-page').then((m) => m.ProductFormPage),
+      },
+      {
+        // Public product page, opened from search results (any signed-in user; the page sets its own title).
+        path: 'products/:id',
+        title: 'Product | JodVyapar',
+        loadComponent: () => import('./features/search/product-detail-page').then((m) => m.ProductDetailPage),
       },
       {
         path: 'my/requirements',
@@ -90,6 +102,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/requirements/requirement-form-page').then((m) => m.RequirementFormPage),
       },
       {
+        path: 'my/requirements/:id/matches',
+        canActivate: [roleGuard('Buyer')],
+        title: 'Matches for your requirement | JodVyapar',
+        data: { kind: 'requirement' },
+        loadComponent: () => import('./features/search/listing-matches-page').then((m) => m.ListingMatchesPage),
+      },
+      {
         path: 'requirements/:id/edit',
         canActivate: [roleGuard('Buyer')],
         canDeactivate: [unsavedChangesGuard],
@@ -97,15 +116,23 @@ export const routes: Routes = [
         loadComponent: () => import('./features/requirements/requirement-form-page').then((m) => m.RequirementFormPage),
       },
       {
+        // Old "Browse buyer requirements" link: Search in Selling mode (Seller role only).
         path: 'requirements',
         pathMatch: 'full',
-        canActivate: [roleGuard('Seller')],
-        title: 'Buyer requirements | JodVyapar',
-        ...comingSoon({
-          icon: 'assignment',
-          heading: 'Buyer requirements are coming soon',
-          message: 'You will see what buyers are looking for and respond to the ones that fit your products.',
-        }),
+        redirectTo: () => {
+          const auth = inject(AuthService);
+          if (!auth.hasRole('Seller')) {
+            return '/forbidden';
+          }
+          auth.setMode('Seller');
+          return '/search';
+        },
+      },
+      {
+        // Public requirement page, opened from search results (any signed-in user).
+        path: 'requirements/:id',
+        title: 'Requirement | JodVyapar',
+        loadComponent: () => import('./features/search/requirement-detail-page').then((m) => m.RequirementDetailPage),
       },
       {
         path: 'admin',

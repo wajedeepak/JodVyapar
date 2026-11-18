@@ -45,7 +45,8 @@ public sealed class RequirementService(
         r.CreatedAt,
         r.UpdatedAt);
 
-    private static readonly Expression<Func<Requirement, PublicRequirementDto>> ToPublicDto = r => new PublicRequirementDto(
+    /// <summary>The public view of a requirement (also used by the Matching listing pages).</summary>
+    internal static readonly Expression<Func<Requirement, PublicRequirementDto>> ToPublicDto = r => new PublicRequirementDto(
         r.Id,
         r.Title,
         r.Description,

@@ -197,10 +197,34 @@ normalized the same way as the API's `KeywordNormalizer`, up to 10.
 Choose images by tap or drag and drop, with previews and remove. Checks type and size in the browser. It only
 tracks the selection: items with `file` are new, items with `id` are already saved. The page uploads and deletes on save.
 
-### `<app-listing-card title category facts description showImage imageUrl headingLevel>`
+### `<app-listing-card title category facts description showImage imageUrl headingLevel link (opened)>`
 One product or requirement in a list. `facts` is a `ListingFact[]` (`productFacts()` / `requirementFacts()` in
-`core/listings/listing-format.ts`). Put an `<app-status-badge listingBadge>` and a `<div listingActions>` in the slots.
-Use `[headingLevel]="3"` when the list sits under an `h2`.
+`core/listings/listing-format.ts`; they accept any object with the fields they need, including search cards).
+Slots: `[listingBadge]` (a status or match badge), `[listingExtra]` (owner line, match reasons) and
+`[listingActions]` (buttons). Use `[headingLevel]="3"` when the list sits under an `h2`.
+With `link` (a router link), the title link stretches over the whole card, the card gets a hover state and
+the focus ring, and `opened` fires on click. Links and buttons in the slots stay separately clickable.
+
+### `<app-match-badge [score] [label]>`
+How well a result matches: `Best` gives a success pill "92% Best Match", `Good` a primary pill "78% Good Match",
+and `None` a subtle "45% match" with no label. The label always comes from the API (its thresholds are in
+configuration); never work it out in the UI. `matchBadgeText()` gives the same text.
+
+### `<app-match-reasons [reasons]>`
+The API's short match reasons (at most 4, positive first) as small chips: tinted with a tick when positive,
+plain otherwise. Renders nothing for an empty list.
+
+### `<app-owner-line [owner]>` and `<app-owner-card [owner] heading isOwn>`
+Who is behind a listing (`OwnerSummary`, which has no email, mobile or GSTIN number).
+`OwnerLine` is the one-line version on result cards: name, company, "GSTIN verified" tick and "View profile".
+`OwnerCard` is the panel on listing pages: avatar, location, verification badges, "View profile" and the disabled
+"Message" button with "Coming soon" (hidden when `isOwn`).
+
+### `<app-results-list [status] [count] [totalCount] [error] [loadingMore] [loadMoreError] [columns] (retry) (loadMore)>`
+A grid of result cards with the standard states: skeletons (`status` `loading`), an error banner with Retry
+(`error`), the `<div resultsEmpty>` slot when `count` is 0, and a "Load more" button while `count < totalCount`
+(with its own inline error and Retry). Project the cards as `<li>` elements. `columns` is 2 (beside a filter panel)
+or 3 (full width) from `md`. Optional `errorTitle` and `loadingLabel` change the wording.
 
 ### `<app-status-badge [status]>`
 A listing's status: Active (success), Paused (warning), Fulfilled (info), Expired (neutral).
@@ -210,6 +234,32 @@ Previous, "Page 1 of 3" and Next under a list. Renders nothing when there is onl
 
 ### `<app-logo-mark size variant showWordmark>`
 `size` is `sm` | `md` | `lg`. Use `variant="inverse"` on blue backgrounds.
+
+## Search and matching
+
+Feature code lives in `features/search/`; models, the API client and URL helpers in `core/search/`.
+
+- **Mode decides the side, roles decide access.** `/search` shows products in Buying mode (`GET search/products`,
+  Buyer role) and buyer requirements in Selling mode (`GET search/requirements`, Seller role). The API checks the
+  held role. Admin-only accounts see an empty state that points to the profile.
+- **The URL is the state.** Text, filters and sort are query params (`q`, `categoryId`, `stateId`, `cityId`,
+  `priceMin`, `priceMax`, `sort`), read with `filtersFromParams()` and written with `filtersToParams()`
+  (`core/search/search-filters.ts`). Bad values fall back to "not set", so a pasted link always works. Typing
+  searches after 400 ms (`replaceUrl`, so typing doesn't fill the history); Enter searches straight away.
+- **No text and no filters** means "Matches for you": the API matches the user's own Active listings
+  (`source: 'yourListings'`). If they have none (`hasOwnListings: false`), show an empty state with
+  "Post a requirement" or "Add a product".
+- **Filters:** `SearchFiltersForm` (category then subcategory, state then city, price or budget range) sits in a
+  sticky side panel from `md`. Below `md` a "Filters" button with the active count opens the same form in a
+  bottom sheet (`openFilterSheet()`). Nothing changes until Apply. Active filters show as removable chips, plus a sort select.
+- **Result cards:** `ProductResultCard` and `RequirementResultCard` (`features/search/result-cards.ts`) are used by
+  Search, the "View matches" pages and Home. Opening one goes to `/products/:id` or `/requirements/:id` and calls
+  `SearchService.matchOpened()` (fire and forget).
+- **Paging:** "Load more" appends the next page (`<app-results-list>`); a new search starts again at page 1.
+- **Listing pages** (`/products/:id`, `/requirements/:id`) are read-only and extend `ListingDetailBase` (loading,
+  not-found, error with Retry). Viewing your own listing shows an info banner with an Edit link instead of Message.
+- **Matches for one listing:** `/my/products/:id/matches` and `/my/requirements/:id/matches` (`ListingMatchesPage`),
+  reached from "View matches" on Active listings. Home shows "Top matches" (`TopMatchesSection`, `GET matches/top`).
 
 ## Roles and active mode
 

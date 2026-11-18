@@ -1,0 +1,138 @@
+@if (mode(); as m) {
+  <div class="page">
+    <app-page-header [title]="copy().title" [subtitle]="copy().subtitle" />
+
+    <form class="search-bar" role="search" (ngSubmit)="submitText()" novalidate>
+      <mat-form-field class="search-field">
+        <mat-label>{{ copy().searchLabel }}</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input
+          matInput
+          type="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          [maxlength]="maxLength"
+          [formControl]="text"
+        />
+        @if (text.value) {
+          <button matSuffix mat-icon-button type="button" aria-label="Clear search text" (click)="clearText()">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+    </form>
+
+    <div class="toolbar">
+      <button mat-stroked-button type="button" class="filters-button" (click)="openFilters()">
+        <mat-icon aria-hidden="true">tune</mat-icon>
+        Filters
+        @if (filterCount()) {
+          <span class="filter-count">{{ filterCount() }}<span class="jv-sr-only"> active</span></span>
+        }
+      </button>
+
+      @if (chips().length) {
+        <mat-chip-set class="chips" aria-label="Active filters">
+          @for (chip of chips(); track chip.key) {
+            <mat-chip (removed)="removeChip(chip.key)">
+              {{ chip.label }}
+              <button matChipRemove type="button" [attr.aria-label]="'Remove filter ' + chip.label">
+                <mat-icon aria-hidden="true">cancel</mat-icon>
+              </button>
+            </mat-chip>
+          }
+        </mat-chip-set>
+      }
+
+      <mat-form-field class="sort">
+        <mat-label>Sort by</mat-label>
+        <mat-select [value]="filters().sort" (selectionChange)="setSort($event.value)">
+          <mat-option value="best">Best match</mat-option>
+          <mat-option value="newest">Newest</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="layout">
+      <aside class="filter-panel" aria-labelledby="filter-panel-title">
+        <h2 id="filter-panel-title" class="panel-title">Filters</h2>
+        @for (key of [panelKey()]; track key) {
+          <app-search-filters-form [filters]="filterValues()" [priceLabel]="copy().priceLabel" (apply)="applyFilters($event)" />
+        }
+      </aside>
+
+      <section class="results" aria-labelledby="results-heading">
+        <div class="results-heading">
+          @if (status() === 'ready' && isForYou()) {
+            <h2 id="results-heading">Matches for you</h2>
+            @if (hasOwnListings()) {
+              <p class="explain">{{ copy().forYou }}</p>
+            }
+          } @else {
+            <h2 id="results-heading">Results</h2>
+          }
+          <p class="summary" role="status">
+            @if (status() === 'ready' && count() > 0) {
+              {{ resultSummary() }}
+            }
+          </p>
+        </div>
+
+        <app-results-list
+          [status]="status()"
+          [count]="count()"
+          [totalCount]="totalCount()"
+          [error]="loadError()"
+          [loadingMore]="loadingMore()"
+          [loadMoreError]="loadMoreError()"
+          (retry)="reload()"
+          (loadMore)="loadMore()"
+        >
+          @if (m === 'Buyer') {
+            @for (product of products(); track product.id) {
+              <li><app-product-result-card [product]="product" /></li>
+            }
+          } @else {
+            @for (requirement of requirements(); track requirement.id) {
+              <li><app-requirement-result-card [requirement]="requirement" /></li>
+            }
+          }
+
+          <div resultsEmpty class="empty">
+            @if (isForYou() && !hasOwnListings()) {
+              <app-empty-state icon="auto_awesome" [title]="copy().noListingsTitle" [message]="copy().noListingsMessage" [compact]="true">
+                <div emptyStateActions>
+                  <a mat-flat-button [routerLink]="copy().noListingsAction.link">{{ copy().noListingsAction.label }}</a>
+                </div>
+              </app-empty-state>
+            } @else if (isForYou()) {
+              <app-empty-state icon="hourglass_empty" title="No matches yet" [message]="copy().noMatchesMessage" [compact]="true" />
+            } @else {
+              <app-empty-state icon="search_off" title="No results" message="Try fewer filters or different words." [compact]="true">
+                @if (hasInput()) {
+                  <div emptyStateActions>
+                    <button mat-flat-button type="button" (click)="clearAll()">Clear search and filters</button>
+                  </div>
+                }
+              </app-empty-state>
+            }
+          </div>
+        </app-results-list>
+      </section>
+    </div>
+  </div>
+} @else {
+  <!-- Admin-only account: no Buyer or Seller role to search with. -->
+  <section class="card">
+    <app-empty-state
+      icon="search"
+      title="Search needs a Buyer or Seller role"
+      message="Add your company details on your profile, then add the Buyer or Seller role to search the marketplace."
+      [headingLevel]="1"
+    >
+      <div emptyStateActions>
+        <a mat-flat-button routerLink="/profile">Go to profile</a>
+      </div>
+    </app-empty-state>
+  </section>
+}

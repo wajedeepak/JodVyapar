@@ -1,5 +1,5 @@
 import type { BadgeVariant } from '../../shared/ui/badge/badge';
-import { Product, PublicProduct, PublicRequirement, Requirement } from './listing.models';
+import { PublicProduct, PublicRequirement } from './listing.models';
 
 /** One line of a listing card: an icon, and text that says what it means. */
 export interface ListingFact {
@@ -39,7 +39,16 @@ export function formatDateOnly(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { ...dayMonthYear, timeZone: 'UTC' });
 }
 
-export function productFacts(product: Product | PublicProduct): ListingFact[] {
+/** The fields the product facts need (owner view, public view and search cards all have them). */
+export type ProductFactFields = Pick<PublicProduct, 'priceMin' | 'priceMax' | 'unitSymbol' | 'minOrderQty' | 'cityName' | 'stateName'>;
+
+/** The fields the requirement facts need. */
+export type RequirementFactFields = Pick<
+  PublicRequirement,
+  'quantity' | 'unitSymbol' | 'budgetMin' | 'budgetMax' | 'cityName' | 'stateName' | 'neededBy'
+>;
+
+export function productFacts(product: ProductFactFields): ListingFact[] {
   return [
     { icon: 'sell', text: `${formatMoneyRange(product.priceMin, product.priceMax)} / ${product.unitSymbol}` },
     { icon: 'inventory_2', text: `Minimum order ${formatQuantity(product.minOrderQty, product.unitSymbol)}` },
@@ -48,7 +57,7 @@ export function productFacts(product: Product | PublicProduct): ListingFact[] {
 }
 
 /** Facts shared by the owner's and the public view of a requirement. */
-export function requirementFacts(requirement: Requirement | PublicRequirement): ListingFact[] {
+export function requirementFacts(requirement: RequirementFactFields): ListingFact[] {
   const budget = formatMoneyRange(requirement.budgetMin, requirement.budgetMax);
   return [
     { icon: 'shopping_cart', text: `Needs ${formatQuantity(requirement.quantity, requirement.unitSymbol)}` },

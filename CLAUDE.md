@@ -30,6 +30,8 @@ journey waits.
   is for data access only: no migrations, no EnsureCreated/Migrate. Every schema change is a new
   idempotent script (next number after the latest) plus the matching EF mapping change. Seed data
   goes in the seed script. Table names are plural PascalCase (Users, Roles, ...).
+- Demo data lives in `Database/demo/` and must be removable: when a new table references Users or listings,
+  extend `DEMO_RemoveData.sql` in the same change.
 - Secrets (JWT key, SMTP password, admin seed password, connection strings with passwords) come from
   user-secrets locally and environment variables on servers, never committed. Remember user-secrets
   override appsettings in Development.
@@ -89,13 +91,18 @@ Done:
   `/api/v1/media/product-images/{imageId}`.
 - App shell (top bar, bottom tabs below 768px), Home with mode-based cards and counts, My products,
   My requirements, add/edit forms, 404 and 403 pages.
-- Schema is at `Database/04_...sql`.
+- Search and matching: `Features/Matching` (`IMatchingEngine` / `RuleBasedMatchingEngine`, one class per rule,
+  weights and thresholds under `"Matching"` in appsettings, `CandidateQueries` for SQL hard filters). Endpoints
+  `search/products` (Buyer), `search/requirements` (Seller), `products|requirements/{id}/matches` (owner),
+  `matches/top?as=`, `products|requirements/{id}/public`, `POST activity/match-opened`. ActivityEvents gets
+  `Metadata` (SearchPerformed, MatchesShown, MatchOpened). Angular `/search` (follows the mode, URL-synced filters,
+  bottom-sheet filters on phones, Load more), `/products/:id`, `/requirements/:id`, "View matches" pages and Home
+  "Top matches". Demo data for local use or a client demo: `Database/demo/` (seed, remove, password-hash helper; see Database/README.md).
+- Schema is at `Database/05_...sql`.
 
-Placeholders ("Coming soon"): Search, Messages, Admin, "Browse buyer requirements", and the public
-profile "Message" button.
+Placeholders ("Coming soon"): Messages, Admin, and the "Message" button (public profile and listing pages).
 
-Next, in order: Search and matching, Messaging, Dashboard with real data, Admin and metrics,
-hardening and deployment.
+Next, in order: Messaging, Dashboard with real data, Admin and metrics, hardening and deployment.
 
 ## Working agreement
 1. Inspect the code, then reply with a SHORT plan and wait for approval before writing code.

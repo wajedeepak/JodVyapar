@@ -46,6 +46,9 @@
             >
               <app-status-badge listingBadge [status]="requirement.status" />
               <div listingActions>
+                @if (requirement.status === 'Active') {
+                  <a mat-button [routerLink]="['/my/requirements', requirement.id, 'matches']">View matches</a>
+                }
                 @if (requirement.status !== 'Fulfilled') {
                   <a mat-button [routerLink]="['/requirements', requirement.id, 'edit']">Edit</a>
                 }

@@ -1,5 +1,3 @@
-USE user_jodyvyapar;
-GO
 
 /*
     JodVyapar - 03_ProfileAboutAndActivityEvents.sql

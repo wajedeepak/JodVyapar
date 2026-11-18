@@ -48,6 +48,9 @@
             >
               <app-status-badge listingBadge [status]="product.status" />
               <div listingActions>
+                @if (product.status === 'Active') {
+                  <a mat-button [routerLink]="['/my/products', product.id, 'matches']">View matches</a>
+                }
                 <a mat-button [routerLink]="['/products', product.id, 'edit']">Edit</a>
                 @if (product.status === 'Active') {
                   <button mat-button type="button" [disabled]="busyId() === product.id" (click)="pause(product)">Pause</button>

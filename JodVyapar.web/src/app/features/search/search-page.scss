@@ -1,0 +1,118 @@
+@use 'breakpoints' as bp;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-5);
+}
+
+.search-field {
+  width: 100%;
+}
+
+// Filters button (phones), chips, then sort pushed to the end.
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jv-space-3);
+}
+
+.filters-button {
+  @include bp.up(md) {
+    display: none;
+  }
+}
+
+.filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--jv-space-5);
+  height: var(--jv-space-5);
+  margin-left: var(--jv-space-2);
+  padding: 0 var(--jv-space-1);
+  border-radius: var(--jv-radius-pill);
+  background: var(--jv-color-primary);
+  color: var(--jv-color-on-primary);
+  font-size: var(--jv-font-size-xs);
+  font-weight: var(--jv-font-weight-semibold);
+}
+
+.chips {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sort {
+  flex: 0 0 auto;
+  width: 11rem;
+  margin-left: auto;
+}
+
+// One column on phones; a filter panel beside the results from `md`.
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--jv-space-6);
+  align-items: start;
+
+  @include bp.up(md) {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+}
+
+.filter-panel {
+  display: none;
+
+  @include bp.up(md) {
+    position: sticky;
+    top: calc(var(--jv-top-bar-height) + var(--jv-space-4));
+    display: flex;
+    flex-direction: column;
+    gap: var(--jv-space-4);
+    padding: var(--jv-space-5);
+    border: var(--jv-border-width) solid var(--jv-color-border);
+    border-radius: var(--jv-radius-lg);
+    background: var(--jv-color-surface);
+  }
+}
+
+.panel-title {
+  font-size: var(--jv-font-size-md);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-4);
+  min-width: 0;
+}
+
+.results-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-1);
+
+  h2 {
+    font-size: var(--jv-font-size-lg);
+  }
+}
+
+.explain,
+.summary {
+  color: var(--jv-color-text-muted);
+  font-size: var(--jv-font-size-sm);
+  line-height: var(--jv-line-height-snug);
+}
+
+.summary:empty {
+  display: none;
+}
+
+.empty,
+.card {
+  border: var(--jv-border-width) solid var(--jv-color-border);
+  border-radius: var(--jv-radius-lg);
+  background: var(--jv-color-surface);
+}

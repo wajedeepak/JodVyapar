@@ -22,7 +22,13 @@
         }
       </ul>
     </section>
-  } @else {
+  }
+
+  @if (auth.activeMode(); as mode) {
+    <app-top-matches-section [mode]="mode" />
+  }
+
+  @if (!cards().length) {
     <!-- Admin-only account: no marketplace role yet. -->
     <section class="prompt" aria-labelledby="admin-heading">
       <mat-icon class="prompt-icon" aria-hidden="true">admin_panel_settings</mat-icon>

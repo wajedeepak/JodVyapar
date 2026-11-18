@@ -11,6 +11,7 @@ import { ProductService } from '../../core/listings/product.service';
 import { RequirementService } from '../../core/listings/requirement.service';
 import { RoleActions } from '../../core/profile/role-actions.service';
 import { Badge, PageHeader, PrimaryButton } from '../../shared/ui';
+import { TopMatchesSection } from './top-matches-section';
 
 export interface ActionCard {
   title: string;
@@ -21,7 +22,7 @@ export interface ActionCard {
   showsActiveCount?: boolean;
 }
 
-/** What Home offers in each mode. Search and browsing are placeholders until those features exist. */
+/** What Home offers in each mode. Search follows the mode: products for buyers, requirements for sellers. */
 export const MODE_ACTIONS: Record<ActiveMode, readonly ActionCard[]> = {
   Buyer: [
     { title: 'Search products', description: 'Find suppliers by product, city and state.', icon: 'search', link: '/search' },
@@ -52,7 +53,7 @@ export const MODE_ACTIONS: Record<ActiveMode, readonly ActionCard[]> = {
       title: 'Browse buyer requirements',
       description: 'See what buyers are looking for right now.',
       icon: 'assignment',
-      link: '/requirements',
+      link: '/search',
     },
   ],
 };
@@ -71,7 +72,7 @@ function greetingFor(hour: number): string {
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, MatButtonModule, MatIcon, Badge, PageHeader, PrimaryButton],
+  imports: [RouterLink, MatButtonModule, MatIcon, Badge, PageHeader, PrimaryButton, TopMatchesSection],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

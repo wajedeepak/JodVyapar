@@ -69,6 +69,7 @@ internal sealed class RequirementConfiguration : IEntityTypeConfiguration<Requir
         builder.HasIndex(r => new { r.StateId, r.CityId });
         builder.HasIndex(r => r.BuyerUserId);
         builder.HasIndex(r => new { r.Status, r.ExpiresAt });
+        builder.HasIndex(r => new { r.Status, r.CreatedAt });
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.BuyerUserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.NoAction);

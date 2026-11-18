@@ -10,6 +10,9 @@ public static class ActivityEventTypes
     public const string ProfileViewed = "ProfileViewed";
     public const string ProductCreated = "ProductCreated";
     public const string RequirementCreated = "RequirementCreated";
+    public const string SearchPerformed = "SearchPerformed";
+    public const string MatchesShown = "MatchesShown";
+    public const string MatchOpened = "MatchOpened";
 }
 
 /// <summary>What an event is about, stored in ActivityEvents.TargetType (max 50 characters).</summary>
@@ -26,6 +29,8 @@ public static class ActivityTargetTypes
 /// </summary>
 public class ActivityEvent
 {
+    public const int MaxMetadataLength = 500;
+
     public Guid Id { get; set; }
     public required string EventType { get; set; }
 
@@ -34,6 +39,10 @@ public class ActivityEvent
 
     public required string TargetType { get; set; }
     public Guid TargetId { get; set; }
+
+    /// <summary>Optional short JSON (max 500 characters) with event details. Never contact details.</summary>
+    public string? Metadata { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }
 
@@ -45,6 +54,7 @@ internal sealed class ActivityEventConfiguration : IEntityTypeConfiguration<Acti
 
         builder.Property(e => e.EventType).HasMaxLength(50).IsUnicode(false);
         builder.Property(e => e.TargetType).HasMaxLength(50).IsUnicode(false);
+        builder.Property(e => e.Metadata).HasMaxLength(ActivityEvent.MaxMetadataLength);
 
         builder.HasIndex(e => new { e.EventType, e.CreatedAt });
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.ActorUserId).OnDelete(DeleteBehavior.NoAction);

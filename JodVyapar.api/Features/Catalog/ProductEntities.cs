@@ -78,6 +78,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => new { p.CategoryId, p.Status });
         builder.HasIndex(p => new { p.StateId, p.CityId });
         builder.HasIndex(p => p.SellerUserId);
+        builder.HasIndex(p => new { p.Status, p.CreatedAt });
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(p => p.SellerUserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(p => p.Category).WithMany().HasForeignKey(p => p.CategoryId).OnDelete(DeleteBehavior.NoAction);

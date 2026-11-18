@@ -9,3 +9,6 @@ TestResults/
 # Logs
 JodVyapar.api/logs/
 *.log
+
+# Uploaded files when FileStorage:RootPath is relative (e.g. App_Data/uploads)
+JodVyapar.api/App_Data/

@@ -6,9 +6,12 @@ import { environment } from '../../../environments/environment';
 import { LISTING_PAGE_SIZE, PagedResult, Product, ProductRequest, ProductStatus, PublicProduct } from './listing.models';
 
 /** The API returns image URLs from its own root; in production that is a different origin from the app. */
-function absoluteImages<T extends { images: Product['images'] }>(listing: T): T {
-  const origin = new URL(environment.apiBaseUrl, window.location.href).origin;
-  return { ...listing, images: listing.images.map((image) => ({ ...image, url: `${origin}${image.url}` })) };
+export function absoluteMediaUrl(path: string): string {
+  return `${new URL(environment.apiBaseUrl, window.location.href).origin}${path}`;
+}
+
+export function absoluteImages<T extends { images: Product['images'] }>(listing: T): T {
+  return { ...listing, images: listing.images.map((image) => ({ ...image, url: absoluteMediaUrl(image.url) })) };
 }
 
 function absolutePage<T extends { images: Product['images'] }>(page: PagedResult<T>): PagedResult<T> {

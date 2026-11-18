@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -97,4 +98,46 @@
   &:empty {
     display: none;
   }
+}
+
+// ---- Clickable card (link input) -----------------------------------------------------------------
+:host(.is-link) {
+  transition: var(--jv-transition-colors);
+
+  &:hover {
+    border-color: var(--jv-color-primary-border);
+    box-shadow: var(--jv-shadow-md);
+  }
+
+  &:has(.title-link:focus-visible) {
+    outline: var(--jv-focus-outline);
+    outline-offset: var(--jv-focus-outline-offset);
+  }
+}
+
+.title-link {
+  color: var(--jv-color-text);
+  text-decoration: none;
+
+  // Stretches the link over the whole card.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:hover {
+    color: var(--jv-color-primary);
+  }
+
+  // The card shows the focus ring instead.
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+// Links and buttons in the slots sit above the stretched link.
+:host(.is-link) .body ::ng-deep :is(a, button):not(.title-link) {
+  position: relative;
+  z-index: 1;
 }

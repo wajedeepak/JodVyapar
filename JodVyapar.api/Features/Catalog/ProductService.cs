@@ -44,7 +44,8 @@ public sealed class ProductService(
         p.CreatedAt,
         p.UpdatedAt);
 
-    private static readonly Expression<Func<Product, PublicProductDto>> ToPublicDto = p => new PublicProductDto(
+    /// <summary>The public view of a product (also used by the Matching listing pages).</summary>
+    internal static readonly Expression<Func<Product, PublicProductDto>> ToPublicDto = p => new PublicProductDto(
         p.Id,
         p.Title,
         p.Description,

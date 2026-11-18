@@ -8,12 +8,14 @@ using JodVyapar.Api.Common.Storage;
 using JodVyapar.Api.Common.Validation;
 using JodVyapar.Api.Features.Catalog;
 using JodVyapar.Api.Features.Identity;
+using JodVyapar.Api.Features.Matching;
 using JodVyapar.Api.Features.Profiles;
 using JodVyapar.Api.Features.Reference;
 using JodVyapar.Api.Features.Requirements;
 using JodVyapar.Api.Infrastructure.Data;
 using JodVyapar.Api.Infrastructure.Seed;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Serilog;
 
@@ -54,6 +56,7 @@ builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<RequirementService>();
 builder.Services.AddScoped<RequirementExpiryService>();
 builder.Services.AddHostedService<RequirementExpiryJob>();
+builder.Services.AddMatchingFeature(builder.Configuration);
 
 // Uploaded files. To move to Azure Blob, register a different IFileStorage here (see IFileStorage).
 builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection(FileStorageOptions.SectionName));
@@ -107,6 +110,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Say at startup, not on the first upload, when there is nowhere to store images.
+if (LocalDiskFileStorage.ResolveRoot(app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value, app.Environment.ContentRootPath) is null)
+{
+    app.Logger.LogWarning("Image uploads will fail: {Message}", LocalDiskFileStorage.MissingRootMessage);
+}
 
 // Creates the admin user only; it never creates tables.
 try

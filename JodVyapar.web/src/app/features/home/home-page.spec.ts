@@ -41,7 +41,7 @@ describe('HomePage', () => {
     expect(setup(['Seller']).cards()).toEqual([
       { title: 'Add a product', href: '/products/new' },
       { title: 'My products', href: '/my/products' },
-      { title: 'Browse buyer requirements', href: '/requirements' },
+      { title: 'Browse buyer requirements', href: '/search' },
     ]);
   });
 
