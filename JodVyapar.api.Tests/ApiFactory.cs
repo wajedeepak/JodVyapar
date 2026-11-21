@@ -39,6 +39,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Every test client shares one IP; keep the per-IP limiter out of the way.
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:DealWrites:PermitLimit", "100000");
+        builder.UseSetting("App:WebBaseUrl", "https://app.test");
 
         builder.ConfigureTestServices(services =>
         {

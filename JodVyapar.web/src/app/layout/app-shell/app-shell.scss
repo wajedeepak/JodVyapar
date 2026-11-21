@@ -197,3 +197,30 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+// Deals needing the user's move: a small count on the Deals item (top bar and tab bar).
+.attention {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--jv-space-4);
+  height: var(--jv-space-4);
+  padding: 0 var(--jv-space-1);
+  border-radius: var(--jv-radius-pill);
+  background: var(--jv-color-error);
+  color: var(--jv-color-on-primary);
+  font-size: var(--jv-font-size-xs);
+  font-weight: var(--jv-font-weight-semibold);
+  line-height: 1;
+}
+
+.tab-icon {
+  position: relative;
+  display: inline-flex;
+
+  .attention {
+    position: absolute;
+    top: calc(-1 * var(--jv-space-1));
+    left: 60%;
+  }
+}

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JodVyapar.Api.Features.Reference;
 
-/// <summary>Checks that need the database and are shared by Products and Requirements.</summary>
+/// <summary>Reference-data checks for product listings that need the database.</summary>
 public sealed class ListingReferenceChecker(AppDbContext db)
 {
     /// <summary>Field errors (empty when all is well): active subcategory, city in state, active unit.</summary>

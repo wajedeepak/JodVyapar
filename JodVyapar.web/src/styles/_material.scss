@@ -63,10 +63,17 @@ html {
       filled-container-height: var(--jv-control-height),
       filled-horizontal-padding: var(--jv-space-6),
       filled-label-text-weight: var(--jv-font-weight-semibold),
+      // Every button is the same height, so a filled button next to an outlined or text one lines up.
+      // Compact text actions (banners, lists, hints) opt out with .jv-compact-action / .jv-banner-action.
       outlined-container-shape: var(--jv-radius-md),
+      outlined-container-height: var(--jv-control-height),
+      outlined-horizontal-padding: var(--jv-space-6),
       outlined-label-text-weight: var(--jv-font-weight-semibold),
       text-container-shape: var(--jv-radius-md),
+      text-container-height: var(--jv-control-height),
       text-label-text-weight: var(--jv-font-weight-semibold),
+      tonal-container-height: var(--jv-control-height),
+      protected-container-height: var(--jv-control-height),
     )
   );
 

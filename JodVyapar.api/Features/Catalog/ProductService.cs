@@ -4,6 +4,7 @@ using JodVyapar.Api.Common.Paging;
 using JodVyapar.Api.Common.Results;
 using JodVyapar.Api.Common.Storage;
 using JodVyapar.Api.Common.Text;
+using JodVyapar.Api.Features.Identity;
 using JodVyapar.Api.Features.Reference;
 using JodVyapar.Api.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +45,7 @@ public sealed class ProductService(
         p.CreatedAt,
         p.UpdatedAt);
 
-    /// <summary>The public view of a product (also used by the Matching listing pages).</summary>
+    /// <summary>The public view of a product, for the product page opened from search. No seller identity.</summary>
     internal static readonly Expression<Func<Product, PublicProductDto>> ToPublicDto = p => new PublicProductDto(
         p.Id,
         p.Title,
@@ -77,6 +78,11 @@ public sealed class ProductService(
             return ServiceResult<ProductDto>.Invalid(errors);
         }
 
+        if (await ContactInfoFieldAsync(sellerId, request, cancellationToken) is { } field)
+        {
+            return ServiceResult<ProductDto>.Invalid(field, ContactInfoFilter.Message);
+        }
+
         var product = new Product { SellerUserId = sellerId, Title = request.Title, Status = ProductStatus.Active };
         Apply(product, request, stateId, cityId);
         db.Add(product);
@@ -100,6 +106,11 @@ public sealed class ProductService(
         if (errors.Count > 0)
         {
             return ServiceResult<ProductDto>.Invalid(errors);
+        }
+
+        if (await ContactInfoFieldAsync(sellerId, request, cancellationToken) is { } field)
+        {
+            return ServiceResult<ProductDto>.Invalid(field, ContactInfoFilter.Message);
         }
 
         Apply(product, request, stateId, cityId);
@@ -238,19 +249,19 @@ public sealed class ProductService(
         return ServiceResult<ProductDto>.Ok(await GetDtoAsync(sellerId, product.Id, cancellationToken));
     }
 
-    /// <summary>Active products only, newest first. The caller has checked that the profile is public.</summary>
-    public async Task<PagedResult<PublicProductDto>> GetPublicAsync(Guid sellerId, PageQuery query, CancellationToken cancellationToken)
+    /// <summary>Buyers see products before any deal, so title, description and keywords must not carry contact details.</summary>
+    private async Task<string?> ContactInfoFieldAsync(Guid sellerId, ProductRequest request, CancellationToken cancellationToken)
     {
-        var products = db.Set<Product>().AsNoTracking().Where(p => p.SellerUserId == sellerId && p.Status == ProductStatus.Active);
+        var companyName = await db.Set<CompanyProfile>().AsNoTracking()
+            .Where(p => p.UserId == sellerId)
+            .Select(p => p.CompanyName)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var total = await products.CountAsync(cancellationToken);
-        var items = await products
-            .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
-            .Skip(query.Skip).Take(query.PageSize)
-            .Select(ToPublicDto)
-            .ToListAsync(cancellationToken);
-
-        return new PagedResult<PublicProductDto>(items, query.Page, query.PageSize, total);
+        return ContactInfoFilter.FirstOffendingField(
+            companyName,
+            ("title", request.Title),
+            ("description", request.Description),
+            ("keywords", string.Join(", ", request.Keywords)));
     }
 
     private IQueryable<Product> Owned(Guid sellerId) => db.Set<Product>().Where(p => p.SellerUserId == sellerId);

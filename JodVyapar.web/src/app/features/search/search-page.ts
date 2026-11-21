@@ -8,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   Observable,
   Subject,
@@ -22,24 +22,15 @@ import {
   switchMap,
 } from 'rxjs';
 
-import { ActiveMode } from '../../core/auth/auth.models';
-import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/forms/form-errors';
 import { formatMoneyRange } from '../../core/listings/listing-format';
 import { Category, City, ReferenceDataService, State } from '../../core/reference/reference-data.service';
 import { activeFilterCount, filtersFromParams, filtersToParams, hasSearchInput, sameFilters } from '../../core/search/search-filters';
-import {
-  ProductCard,
-  RequirementCard,
-  SEARCH_QUERY_MAX_LENGTH,
-  SearchFilters,
-  SearchResult,
-  SearchSort,
-} from '../../core/search/search.models';
+import { ProductCard, SEARCH_QUERY_MAX_LENGTH, SearchFilters, SearchResult, SearchSort } from '../../core/search/search.models';
 import { SearchService } from '../../core/search/search.service';
 import { EmptyState, PageHeader, ResultsList, ResultsStatus } from '../../shared/ui';
 import { openFilterSheet } from './filter-sheet';
-import { ProductResultCard, RequirementResultCard } from './result-cards';
+import { ProductResultCard } from './result-cards';
 import { FilterValues, SearchFiltersForm } from './search-filters-form';
 
 const TEXT_DEBOUNCE_MS = 400;
@@ -52,59 +43,29 @@ interface FilterChip {
 }
 
 interface Request {
-  mode: ActiveMode;
   filters: SearchFilters;
   page: number;
 }
 
-type Outcome =
-  | { request: Request; result: SearchResult<ProductCard> | SearchResult<RequirementCard> }
-  | { request: Request; error: string };
-
-const COPY = {
-  Buyer: {
-    title: 'Find products and sellers',
-    subtitle: 'Search by product, category, location and price.',
-    searchLabel: 'Search products, e.g. cotton yarn',
-    priceLabel: 'Price',
-    forYou: 'Products that fit your active requirements. Search or add filters to look for anything else.',
-    noListingsTitle: 'Post a requirement to see matches',
-    noListingsMessage: "We'll match it with sellers' products. Or search above for anything you need.",
-    noListingsAction: { label: 'Post a requirement', link: '/requirements/new' },
-    noMatchesMessage: "As sellers list products that fit your requirements, they'll show up here. Try a search above.",
-  },
-  Seller: {
-    title: 'Find buyer requirements',
-    subtitle: 'See what buyers need and respond to the ones that fit what you sell.',
-    searchLabel: 'Search requirements, e.g. corrugated boxes',
-    priceLabel: 'Budget',
-    forYou: 'Buyer requirements that fit your active products. Search or add filters to look for anything else.',
-    noListingsTitle: 'Add a product to see matches',
-    noListingsMessage: "We'll match it with what buyers are looking for. Or search above for any requirement.",
-    noListingsAction: { label: 'Add a product', link: '/products/new' },
-    noMatchesMessage: "As buyers post requirements that fit your products, they'll show up here. Try a search above.",
-  },
-} as const;
+type Outcome = { request: Request; result: SearchResult } | { request: Request; error: string };
 
 /** "₹100 – ₹500", "From ₹100" or "Up to ₹500". */
-export function priceChipLabel(label: string, min: number | null, max: number | null): string {
+export function priceChipLabel(min: number | null, max: number | null): string {
   if (min !== null && max !== null) {
-    return `${label} ${formatMoneyRange(min, max)}`;
+    return `Price ${formatMoneyRange(min, max)}`;
   }
-  return min !== null ? `${label} from ${formatMoneyRange(min, null)}` : `${label} up to ${formatMoneyRange(max, null)}`;
+  return min !== null ? `Price from ${formatMoneyRange(min, null)}` : `Price up to ${formatMoneyRange(max, null)}`;
 }
 
 /**
- * /search. Follows the active mode: Buyer mode searches products (Buyer role), Seller mode searches
- * buyer requirements (Seller role); the API checks the held role either way. Text and filters live in
- * the URL, so results can be refreshed and shared. With no text and no filters it shows "Matches for
- * you" from the user's own listings.
+ * /search: buyer product search (the route and the API both need the held Buyer role). Text and filters
+ * live in the URL, so results can be refreshed and shared. With no text and no filters there is nothing
+ * to search for, so it shows a "Search for what you need" prompt instead of calling the API.
  */
 @Component({
   selector: 'app-search-page',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     MatButtonModule,
     MatChipsModule,
     MatFormFieldModule,
@@ -115,7 +76,6 @@ export function priceChipLabel(label: string, min: number | null, max: number | 
     PageHeader,
     ResultsList,
     ProductResultCard,
-    RequirementResultCard,
     SearchFiltersForm,
   ],
   templateUrl: './search-page.html',
@@ -123,7 +83,6 @@ export function priceChipLabel(label: string, min: number | null, max: number | 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchPage {
-  private readonly auth = inject(AuthService);
   private readonly search = inject(SearchService);
   private readonly referenceData = inject(ReferenceDataService);
   private readonly route = inject(ActivatedRoute);
@@ -131,8 +90,6 @@ export class SearchPage {
   private readonly sheet = inject(MatBottomSheet);
 
   protected readonly maxLength = SEARCH_QUERY_MAX_LENGTH;
-  protected readonly mode = this.auth.activeMode;
-  protected readonly copy = computed(() => COPY[this.mode() ?? 'Buyer']);
 
   protected readonly filters = toSignal(
     this.route.queryParamMap.pipe(map(filtersFromParams), distinctUntilChanged(sameFilters)),
@@ -154,12 +111,9 @@ export class SearchPage {
   protected readonly loadingMore = signal(false);
   protected readonly loadMoreError = signal<string | null>(null);
   protected readonly products = signal<ProductCard[]>([]);
-  protected readonly requirements = signal<RequirementCard[]>([]);
-  protected readonly lastResult = signal<SearchResult<unknown> | null>(null);
+  protected readonly lastResult = signal<SearchResult | null>(null);
 
-  protected readonly count = computed(() => (this.mode() === 'Seller' ? this.requirements().length : this.products().length));
-  protected readonly isForYou = computed(() => this.lastResult()?.source === 'yourListings');
-  protected readonly hasOwnListings = computed(() => this.lastResult()?.hasOwnListings ?? true);
+  protected readonly count = computed(() => this.products().length);
   protected readonly totalCount = computed(() => this.lastResult()?.totalCount ?? 0);
   protected readonly resultSummary = computed(() => {
     const total = this.totalCount();
@@ -186,14 +140,12 @@ export class SearchPage {
       )
       .subscribe((outcome) => this.show(outcome));
 
-    // A new mode or new filters start again at page 1.
-    combineLatest([toObservable(this.mode), toObservable(this.filters)])
+    // New filters start again at page 1.
+    toObservable(this.filters)
       .pipe(takeUntilDestroyed())
-      .subscribe(([mode, filters]) => {
+      .subscribe((filters) => {
         this.text.setValue(filters.q, { emitEvent: false });
-        if (mode) {
-          this.start(mode, filters);
-        }
+        this.start(filters);
       });
 
     // Typing searches after a short pause; Enter searches straight away (submitText).
@@ -207,7 +159,9 @@ export class SearchPage {
       .subscribe((q) => this.navigate({ ...this.filters(), q }, true));
   }
 
-  protected submitText(): void {
+  /** A plain form (no FormGroup), so the native submit event is used; prevent the page reload. */
+  protected submitText(event: Event): void {
+    event.preventDefault();
     const q = this.text.value.trim();
     if (q !== this.filters().q.trim()) {
       this.navigate({ ...this.filters(), q });
@@ -224,7 +178,7 @@ export class SearchPage {
   }
 
   protected openFilters(): void {
-    openFilterSheet(this.sheet, { filters: this.filterValues(), priceLabel: this.copy().priceLabel }).subscribe((values) => {
+    openFilterSheet(this.sheet, { filters: this.filterValues() }).subscribe((values) => {
       if (values) {
         this.applyFilters(values);
       }
@@ -257,44 +211,42 @@ export class SearchPage {
   }
 
   protected reload(): void {
-    const mode = this.mode();
-    if (mode) {
-      this.start(mode, this.filters());
-    }
+    this.start(this.filters());
   }
 
   protected loadMore(): void {
-    const mode = this.mode();
     const last = this.lastResult();
-    if (!mode || !last || this.loadingMore()) {
+    if (!last || this.loadingMore()) {
       return;
     }
     this.loadingMore.set(true);
     this.loadMoreError.set(null);
     // A failed "load more" retries the same page.
     const page = last.page + 1;
-    this.requests.next({ mode, filters: this.filters(), page });
+    this.requests.next({ filters: this.filters(), page });
   }
 
-  private start(mode: ActiveMode, filters: SearchFilters): void {
-    this.status.set('loading');
+  private start(filters: SearchFilters): void {
     this.loadError.set(null);
     this.loadingMore.set(false);
     this.loadMoreError.set(null);
-    this.requests.next({ mode, filters, page: 1 });
+    if (!hasSearchInput(filters)) {
+      // Nothing to search for: show the prompt (the API would return an empty page anyway).
+      this.products.set([]);
+      this.lastResult.set(null);
+      this.status.set('ready');
+      return;
+    }
+    this.status.set('loading');
+    this.requests.next({ filters, page: 1 });
   }
 
-  private fetch({ mode, filters, page }: Request): Observable<SearchResult<ProductCard> | SearchResult<RequirementCard>> {
-    return mode === 'Buyer' ? this.search.searchProducts(filters, page) : this.search.searchRequirements(filters, page);
+  private fetch({ filters, page }: Request): Observable<SearchResult> {
+    return this.search.searchProducts(filters, page);
   }
 
   private show(outcome: Outcome): void {
     const { request } = outcome;
-    // A response for a mode the user has since left is ignored (switchMap already drops most).
-    if (request.mode !== this.mode()) {
-      return;
-    }
-
     if ('error' in outcome) {
       if (request.page === 1) {
         this.loadError.set(outcome.error);
@@ -308,15 +260,7 @@ export class SearchPage {
 
     const { result } = outcome;
     const append = request.page > 1;
-    if (request.mode === 'Buyer') {
-      const items = result.items as ProductCard[];
-      this.products.update((current) => (append ? [...current, ...items] : items));
-      this.requirements.set([]);
-    } else {
-      const items = result.items as RequirementCard[];
-      this.requirements.update((current) => (append ? [...current, ...items] : items));
-      this.products.set([]);
-    }
+    this.products.update((current) => (append ? [...current, ...result.items] : result.items));
     this.lastResult.set(result);
     this.loadingMore.set(false);
     this.status.set('ready');
@@ -349,7 +293,7 @@ export class SearchPage {
           chips.push({ key: 'location', label: city ? `${city}, ${state}` : state });
         }
         if (filters.priceMin !== null || filters.priceMax !== null) {
-          chips.push({ key: 'price', label: priceChipLabel(this.copy().priceLabel, filters.priceMin, filters.priceMax) });
+          chips.push({ key: 'price', label: priceChipLabel(filters.priceMin, filters.priceMax) });
         }
         return chips;
       }),

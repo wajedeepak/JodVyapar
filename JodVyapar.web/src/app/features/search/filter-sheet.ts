@@ -8,7 +8,6 @@ import { FilterValues, SearchFiltersForm } from './search-filters-form';
 
 export interface FilterSheetData {
   filters: FilterValues;
-  priceLabel: string;
 }
 
 /**
@@ -25,7 +24,7 @@ export interface FilterSheetData {
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>
     </div>
-    <app-search-filters-form [filters]="data.filters" [priceLabel]="data.priceLabel" (apply)="ref.dismiss($event)" />
+    <app-search-filters-form [filters]="data.filters" (apply)="ref.dismiss($event)" />
   `,
   styles: `
     :host {

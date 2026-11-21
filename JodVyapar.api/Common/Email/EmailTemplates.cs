@@ -68,6 +68,37 @@ public static class EmailTemplates
         return new EmailMessage(to, subject, html, text);
     }
 
+    /// <summary>
+    /// A deal update. Deliberately has no names or contact details, of either party: only the deal number,
+    /// the product title (which passed the contact-details filter) and a link to the deal.
+    /// </summary>
+    public static EmailMessage DealUpdate(string to, string subject, string headline, string dealNumber, string productTitle, string dealUrl)
+    {
+        var text = $"""
+            Hello,
+
+            {headline}
+
+            Deal: {dealNumber}
+            Product: {productTitle}
+
+            Open the deal: {dealUrl}
+
+            JodVyapar
+            """;
+
+        var html = Layout(null, $"""
+            <p style="margin:0 0 16px;">{WebUtility.HtmlEncode(headline)}</p>
+            <p style="margin:0 0 4px;color:{Muted};font-size:14px;">Deal {WebUtility.HtmlEncode(dealNumber)}</p>
+            <p style="margin:0 0 20px;font-weight:600;">{WebUtility.HtmlEncode(productTitle)}</p>
+            <p style="margin:0;">
+              <a href="{WebUtility.HtmlEncode(dealUrl)}" style="display:inline-block;background:{Primary};color:#ffffff;text-decoration:none;font-weight:600;padding:10px 20px;border-radius:8px;">Open the deal</a>
+            </p>
+            """);
+
+        return new EmailMessage(to, subject, html, text);
+    }
+
     private static EmailMessage CodeEmail(string to, string fullName, string code, int validMinutes, string subject, string intro)
     {
         var expiry = $"This code expires in {validMinutes} minutes and can be used once.";
@@ -99,8 +130,8 @@ public static class EmailTemplates
         return new EmailMessage(to, subject, html, text);
     }
 
-    /// <summary>Branded card with a greeting; <paramref name="bodyHtml"/> goes below "Hi {name},".</summary>
-    private static string Layout(string fullName, string bodyHtml) =>
+    /// <summary>Branded card with a greeting; <paramref name="bodyHtml"/> goes below "Hi {name}," (or "Hello," without a name).</summary>
+    private static string Layout(string? fullName, string bodyHtml) =>
         $"""
         <!DOCTYPE html>
         <html lang="en">
@@ -110,7 +141,7 @@ public static class EmailTemplates
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:{Surface};border-radius:12px;overflow:hidden;">
                 <tr><td style="background:{Primary};padding:20px 24px;color:#ffffff;font-size:20px;font-weight:700;">JodVyapar</td></tr>
                 <tr><td style="padding:24px;font-size:16px;line-height:1.5;">
-                  <p style="margin:0 0 16px;">Hi {WebUtility.HtmlEncode(fullName)},</p>
+                  <p style="margin:0 0 16px;">{(fullName is null ? "Hello," : $"Hi {WebUtility.HtmlEncode(fullName)},")}</p>
         {bodyHtml}
                 </td></tr>
               </table>

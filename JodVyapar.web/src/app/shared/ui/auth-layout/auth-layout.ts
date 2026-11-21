@@ -6,8 +6,8 @@ import { LogoMark } from '../logo-mark/logo-mark';
 
 const BENEFITS = [
   { icon: 'verified_user', title: 'Verified businesses', text: 'Deal with real companies that have complete profiles.' },
-  { icon: 'hub', title: 'Smart requirement matching', text: 'Post what you need and see sellers who fit.' },
-  { icon: 'forum', title: 'Talk directly, no middlemen', text: 'Message buyers and sellers one to one.' },
+  { icon: 'hub', title: 'Smart product matching', text: 'Search what you need and see the products that fit best.' },
+  { icon: 'handshake', title: 'Quote, negotiate, close', text: 'Agree on quantity, price and quality before identities are shared.' },
 ] as const;
 
 /**

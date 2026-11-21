@@ -7,13 +7,18 @@ import { Observable } from 'rxjs';
 import { formatDate, productFacts } from '../../core/listings/listing-format';
 import { ProductDetail } from '../../core/search/search.models';
 import { SearchService } from '../../core/search/search.service';
-import { AlertBanner, Badge, EmptyState, OwnerCard, Skeleton } from '../../shared/ui';
+import { AlertBanner, Badge, EmptyState, SellerCard, Skeleton } from '../../shared/ui';
+import { RequestQuoteButton } from '../deals/request-quote';
+import { ReportButton } from '../deals/report';
 import { ListingDetailBase } from './listing-detail-base';
 
-/** /products/:id: a public product page (read-only, no contact details), opened from search results. */
+/**
+ * /products/:id: a product page opened from search results (read-only). The seller is anonymous until a
+ * deal is finalized; sellers can preview their own products here.
+ */
 @Component({
   selector: 'app-product-detail-page',
-  imports: [RouterLink, MatButtonModule, MatIcon, AlertBanner, Badge, EmptyState, OwnerCard, Skeleton],
+  imports: [RouterLink, MatButtonModule, MatIcon, AlertBanner, Badge, EmptyState, SellerCard, Skeleton, RequestQuoteButton, ReportButton],
   template: `
     @switch (status()) {
       @case ('loading') {
@@ -33,7 +38,7 @@ import { ListingDetailBase } from './listing-detail-base';
             [headingLevel]="1"
           >
             <div emptyStateActions>
-              <a mat-flat-button routerLink="/search">Back to search</a>
+              <a mat-flat-button routerLink="/">Back to home</a>
             </div>
           </app-empty-state>
         </section>
@@ -43,18 +48,22 @@ import { ListingDetailBase } from './listing-detail-base';
         <h1 class="jv-sr-only">Product</h1>
         <app-alert-banner type="error" title="Couldn't load this product">
           <p>{{ loadError() }}</p>
-          <button mat-button type="button" class="banner-action" (click)="reload()">Retry</button>
+          <button mat-button type="button" class="jv-banner-action" (click)="reload()">Retry</button>
         </app-alert-banner>
       }
 
       @case ('ready') {
         @if (detail(); as d) {
-          <a class="back" routerLink="/search"><mat-icon aria-hidden="true">arrow_back</mat-icon>Back to search</a>
+          @if (d.isOwn) {
+            <a class="back" routerLink="/my/products"><mat-icon aria-hidden="true">arrow_back</mat-icon>My products</a>
+          } @else {
+            <a class="back" routerLink="/search"><mat-icon aria-hidden="true">arrow_back</mat-icon>Back to search</a>
+          }
 
-          @if (isOwn(d.seller.userId)) {
+          @if (d.isOwn) {
             <app-alert-banner type="info">
               <p>This is your product, as buyers see it.</p>
-              <a mat-button class="banner-action" [routerLink]="['/products', d.product.id, 'edit']">Edit product</a>
+              <a mat-button class="jv-banner-action" [routerLink]="['/products', d.product.id, 'edit']">Edit product</a>
             </app-alert-banner>
           }
 
@@ -119,7 +128,16 @@ import { ListingDetailBase } from './listing-detail-base';
               }
             </article>
 
-            <app-owner-card class="owner" heading="About the seller" [owner]="d.seller" [isOwn]="isOwn(d.seller.userId)" />
+            <div class="owner">
+              <app-seller-card [seller]="d.seller">
+                @if (!d.isOwn) {
+                  <app-request-quote-button [product]="d.product" />
+                }
+              </app-seller-card>
+              @if (!d.isOwn) {
+                <app-report-button targetType="Product" [targetId]="d.product.id" />
+              }
+            </div>
           </div>
         }
       }

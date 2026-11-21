@@ -13,12 +13,12 @@ import { COMPANY_PROFILE_REQUIRED } from './profile.models';
 const ROLE_COPY: Record<RegistrableRole, { title: string; message: string; done: string }> = {
   Buyer: {
     title: 'Add the Buyer role?',
-    message: 'You will be able to post requirements and contact sellers. Your seller tools stay as they are.',
+    message: 'Buy: find products and request quotes. Your seller tools stay as they are.',
     done: 'Buyer role added. You are now in Buying mode.',
   },
   Seller: {
     title: 'Add the Seller role?',
-    message: 'You will be able to list products and respond to buyer requirements. Your buyer tools stay as they are.',
+    message: 'Sell: list products. Your buyer tools stay as they are.',
     done: 'Seller role added. You are now in Selling mode.',
   },
 };

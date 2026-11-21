@@ -21,7 +21,7 @@ GO
 
 /* ===================== ActivityEvents ===================== */
 
--- Append-only log of user actions (e.g. ProfileViewed). No UpdatedAt or soft delete: rows never change.
+-- Append-only log of user actions (e.g. SearchPerformed). No UpdatedAt or soft delete: rows never change.
 -- ActorUserId is nullable so system or anonymous events can be logged later.
 IF OBJECT_ID(N'dbo.ActivityEvents', N'U') IS NULL
 BEGIN

@@ -4,18 +4,16 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { Observable, Subject, catchError, map, merge, of, switchMap, tap } from 'rxjs';
 
-import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/forms/form-errors';
 
 export type DetailStatus = 'loading' | 'ready' | 'not-found' | 'error';
 
 type LoadResult<T> = { status: 'ready'; detail: T } | { status: 'not-found' } | { status: 'error'; message: string };
 
-/** Loads one public listing by the route `id`, with loading, not-found and error-with-Retry states. */
+/** Loads one listing by the route `id`, with loading, not-found and error-with-Retry states. */
 @Directive()
 export abstract class ListingDetailBase<T> {
   private readonly title = inject(Title);
-  protected readonly auth = inject(AuthService);
 
   /** Route parameter. */
   readonly id = input.required<string>();
@@ -59,10 +57,6 @@ export abstract class ListingDetailBase<T> {
           this.loadError.set(result.message);
         }
       });
-  }
-
-  protected isOwn(ownerId: string): boolean {
-    return this.auth.currentUser()?.id === ownerId;
   }
 
   protected reload(): void {

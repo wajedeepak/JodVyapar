@@ -19,55 +19,24 @@ internal static class MatchBuilders
     public static readonly Guid Gujarat = Guid.NewGuid();
     public static readonly Guid Surat = Guid.NewGuid();
 
-    public static readonly Guid Kg = Guid.NewGuid();
-    public static readonly Guid Tonne = Guid.NewGuid();
-
-    /// <summary>A requirement-style query: buyer looking for products. Everything else defaults to "not specified".</summary>
+    /// <summary>A buyer's search. Everything not given defaults to "not specified".</summary>
     public static MatchQuery Buyer(
         Guid? category = null,
         Guid? parent = null,
         string[]? terms = null,
         Guid? state = null,
         Guid? city = null,
-        PriceRange? budget = null,
-        decimal? quantity = null,
-        Guid? unit = null,
-        bool freeSearch = false) => new()
+        PriceRange? budget = null) => new()
     {
-        Side = MatchSide.Buyer,
         CategoryId = category,
         ParentCategoryId = parent,
         Terms = Set(terms),
         StateId = state,
         CityId = city,
         Price = budget,
-        Quantity = quantity,
-        UnitId = unit,
-        IsFreeSearch = freeSearch,
     };
 
-    /// <summary>A product-style query: seller looking for requirements.</summary>
-    public static MatchQuery Seller(
-        Guid? category = null,
-        Guid? parent = null,
-        string[]? terms = null,
-        Guid? state = null,
-        Guid? city = null,
-        PriceRange? price = null,
-        decimal? moq = null,
-        Guid? unit = null) => new()
-    {
-        Side = MatchSide.Seller,
-        CategoryId = category,
-        ParentCategoryId = parent,
-        Terms = Set(terms),
-        StateId = state,
-        CityId = city,
-        Price = price,
-        Quantity = moq,
-        UnitId = unit,
-    };
-
+    /// <summary>A product being scored against the search.</summary>
     public static MatchCandidate Candidate(
         Guid? category = null,
         Guid? parent = null,
@@ -76,13 +45,10 @@ internal static class MatchBuilders
         Guid? state = null,
         Guid? city = null,
         PriceRange? price = null,
-        decimal? quantity = null,
-        Guid? unit = null,
         DateTime? createdAt = null,
         Guid? id = null) => new()
     {
-        ListingType = ListingType.Product,
-        ListingId = id ?? Guid.NewGuid(),
+        ProductId = id ?? Guid.NewGuid(),
         CategoryId = category ?? Fabrics,
         ParentCategoryId = parent ?? Textiles,
         Terms = Set(terms),
@@ -90,8 +56,6 @@ internal static class MatchBuilders
         StateId = state ?? Maharashtra,
         CityId = city ?? Pune,
         Price = price,
-        Quantity = quantity,
-        UnitId = unit,
         CreatedAt = createdAt ?? new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
     };
 
@@ -104,7 +68,7 @@ internal static class MatchBuilders
         return options;
     }
 
-    public static IMatchRule[] AllRules() => [new CategoryRule(), new KeywordRule(), new LocationRule(), new PriceRule(), new QuantityRule()];
+    public static IMatchRule[] AllRules() => [new CategoryRule(), new KeywordRule(), new LocationRule(), new PriceRule()];
 
     public static RuleBasedMatchingEngine Engine(MatchingOptions? options = null, params IMatchRule[] rules) =>
         new(rules.Length == 0 ? AllRules() : rules, Microsoft.Extensions.Options.Options.Create(options ?? Options()));

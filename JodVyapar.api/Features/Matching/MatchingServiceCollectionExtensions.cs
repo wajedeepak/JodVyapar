@@ -20,7 +20,6 @@ public static class MatchingServiceCollectionExtensions
         services.AddSingleton<IMatchRule, KeywordRule>();
         services.AddSingleton<IMatchRule, LocationRule>();
         services.AddSingleton<IMatchRule, PriceRule>();
-        services.AddSingleton<IMatchRule, QuantityRule>();
         services.AddSingleton<IMatchingEngine, RuleBasedMatchingEngine>();
         services.AddSingleton<MatchRanker>();
 

@@ -30,11 +30,10 @@ public sealed class MatchingOptions
 /// <summary>Relative weight of each rule, looked up by <see cref="Rules.IMatchRule.Key"/>.</summary>
 public sealed class MatchWeights
 {
-    public int Category { get; set; } = 40;
-    public int Keywords { get; set; } = 20;
+    public int Category { get; set; } = 45;
+    public int Keywords { get; set; } = 25;
     public int Location { get; set; } = 15;
     public int Budget { get; set; } = 15;
-    public int Quantity { get; set; } = 10;
 
     public int For(string ruleKey) => ruleKey switch
     {
@@ -42,9 +41,8 @@ public sealed class MatchWeights
         nameof(Keywords) => Keywords,
         nameof(Location) => Location,
         nameof(Budget) => Budget,
-        nameof(Quantity) => Quantity,
         _ => throw new ArgumentOutOfRangeException(nameof(ruleKey), ruleKey, "No weight is configured for this rule."),
     };
 
-    internal IEnumerable<int> All() => [Category, Keywords, Location, Budget, Quantity];
+    internal IEnumerable<int> All() => [Category, Keywords, Location, Budget];
 }

@@ -1,4 +1,4 @@
-// The read-only product and requirement pages.
+// The read-only product page.
 @use 'breakpoints' as bp;
 
 :host {
@@ -46,6 +46,15 @@
 }
 
 .owner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--jv-space-2);
+
+  app-report-button {
+    align-self: flex-end;
+  }
+
   @include bp.up(md) {
     position: sticky;
     top: calc(var(--jv-top-bar-height) + var(--jv-space-4));
@@ -179,10 +188,4 @@
   border: var(--jv-border-width) solid var(--jv-color-border);
   border-radius: var(--jv-radius-lg);
   background: var(--jv-color-surface);
-}
-
-.banner-action {
-  --mat-button-text-horizontal-padding: var(--jv-space-2);
-  margin-top: var(--jv-space-2);
-  margin-left: calc(-1 * var(--jv-space-2));
 }

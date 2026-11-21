@@ -39,7 +39,9 @@ public sealed class DatabaseSchemaTests(ApiFactory factory)
                 """).ToListAsync());
         });
 
-        // Every mapped table exists with exactly the mapped columns, and no other tables exist.
+        // Every mapped table exists with exactly the mapped columns, and no other tables exist
+        // (so Requirements, removed by 06_RemoveRequirements.sql, is gone).
+        Assert.DoesNotContain(actual, c => c.Table == "Requirements");
         Assert.Equal(expected.OrderBy(c => c.Table).ThenBy(c => c.Name), actual.OrderBy(c => c.Table).ThenBy(c => c.Name));
     }
 

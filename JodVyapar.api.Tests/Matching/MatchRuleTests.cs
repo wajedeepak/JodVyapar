@@ -92,22 +92,20 @@ public sealed class KeywordRuleTests
         Assert.False(_rule.Evaluate(Buyer(terms: ["cotton"]), Candidate()).Applicable);
 
     [Fact]
-    public void DescriptionWords_CountOnlyForFreeSearch()
+    public void DescriptionWords_Count()
     {
         var candidate = Candidate(terms: ["yarn"], descriptionTerms: ["organic"]);
 
-        Assert.Equal(1m, _rule.Evaluate(Buyer(terms: ["organic"], freeSearch: true), candidate).Score);
-        Assert.Equal(0m, _rule.Evaluate(Buyer(terms: ["organic"]), candidate).Score);
+        Assert.Equal(1m, _rule.Evaluate(Buyer(terms: ["organic"]), candidate).Score);
     }
 
     [Fact]
-    public void PrefixMatch_OnlyForFreeSearch_AndThreeLettersOrMore()
+    public void PrefixMatch_ThreeLettersOrMore()
     {
         var candidate = Candidate(terms: ["cotton"]);
 
-        Assert.Equal(1m, _rule.Evaluate(Buyer(terms: ["cott"], freeSearch: true), candidate).Score);
-        Assert.Equal(0m, _rule.Evaluate(Buyer(terms: ["cott"]), candidate).Score);
-        Assert.Equal(0m, _rule.Evaluate(Buyer(terms: ["co"], freeSearch: true), candidate).Score);
+        Assert.Equal(1m, _rule.Evaluate(Buyer(terms: ["cott"]), candidate).Score);
+        Assert.Equal(0m, _rule.Evaluate(Buyer(terms: ["co"]), candidate).Score);
     }
 }
 
@@ -156,8 +154,8 @@ public sealed class PriceRuleTests
 {
     private readonly PriceRule _rule = new();
 
-    private RuleOutcome Evaluate(PriceRange? budget, PriceRange? price, Guid? buyerUnit = null, Guid? sellerUnit = null) =>
-        _rule.Evaluate(Buyer(budget: budget, unit: buyerUnit), Candidate(price: price, unit: sellerUnit));
+    private RuleOutcome Evaluate(PriceRange? budget, PriceRange? price) =>
+        _rule.Evaluate(Buyer(budget: budget), Candidate(price: price));
 
     [Fact]
     public void PriceInsideBudget_ScoresOne()
@@ -214,14 +212,13 @@ public sealed class PriceRuleTests
         Assert.Equal(1m, Evaluate(Range(100, null), Range(150, 300)).Score);
 
     [Fact]
-    public void OpenEndedBudget_PartialOverlap_UsesSellerRangeLength() =>
+    public void OpenEndedBudget_PartialOverlap_UsesPriceRangeLength() =>
         Assert.Equal(0.5m, Evaluate(Range(150, null), Range(100, 200)).Score);
 
     [Fact]
-    public void NoBudget_NotApplicable_PriceNotSpecified()
+    public void ProductWithoutPrice_NotApplicable_PriceNotSpecified()
     {
-        // The seller's product asks about requirements; this requirement has no budget.
-        var outcome = _rule.Evaluate(Seller(price: Range(100, 150)), Candidate(price: null));
+        var outcome = Evaluate(Range(100, 150), null);
 
         Assert.False(outcome.Applicable);
         Assert.Equal("Price not specified", outcome.Reason);
@@ -235,54 +232,4 @@ public sealed class PriceRuleTests
         Assert.False(outcome.Applicable);
         Assert.Null(outcome.Reason);
     }
-
-    [Fact]
-    public void DifferentUnits_NotApplicable() =>
-        Assert.False(Evaluate(Range(100, 200), Range(120, 150), Kg, Tonne).Applicable);
-
-    [Fact]
-    public void WorksFromTheSellerSideToo() =>
-        Assert.Equal(0.5m, _rule.Evaluate(Seller(price: Range(150, 300)), Candidate(price: Range(100, 200))).Score);
-}
-
-public sealed class QuantityRuleTests
-{
-    private readonly QuantityRule _rule = new();
-
-    [Theory]
-    [InlineData(500, 50)]
-    [InlineData(50, 50)]
-    public void AtOrAboveMoq_ScoresOne(decimal quantity, decimal moq)
-    {
-        var outcome = _rule.Evaluate(Buyer(quantity: quantity, unit: Kg), Candidate(quantity: moq, unit: Kg));
-
-        Assert.Equal(1m, outcome.Score);
-        Assert.Equal("Meets minimum order", outcome.Reason);
-    }
-
-    [Fact]
-    public void BelowMoq_QuantityOverMoq()
-    {
-        var outcome = _rule.Evaluate(Buyer(quantity: 25, unit: Kg), Candidate(quantity: 100, unit: Kg));
-
-        Assert.Equal(0.25m, outcome.Score);
-        Assert.Equal("Below minimum order", outcome.Reason);
-    }
-
-    [Fact]
-    public void DifferentUnits_NotApplicable()
-    {
-        var outcome = _rule.Evaluate(Buyer(quantity: 5, unit: Tonne), Candidate(quantity: 100, unit: Kg));
-
-        Assert.False(outcome.Applicable);
-        Assert.Equal("Different unit", outcome.Reason);
-    }
-
-    [Fact]
-    public void NoQuantity_NotApplicable() =>
-        Assert.False(_rule.Evaluate(Buyer(), Candidate(quantity: 100, unit: Kg)).Applicable);
-
-    [Fact]
-    public void WorksFromTheSellerSideToo() =>
-        Assert.Equal(1m, _rule.Evaluate(Seller(moq: 50, unit: Kg), Candidate(quantity: 500, unit: Kg)).Score);
 }

@@ -14,10 +14,11 @@ export const MAX_KEYWORDS = 10;
 export const KEYWORD_MAX_LENGTH = 40;
 
 export const MAX_PRODUCT_IMAGES = 3;
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+/** Matches the API (ImageFileInspector.MaxMegabytes). */
+export const MAX_IMAGE_MB = 5;
+export const MAX_IMAGE_BYTES = MAX_IMAGE_MB * 1024 * 1024;
 
 export type ProductStatus = 'Active' | 'Paused' | 'Removed';
-export type RequirementStatus = 'Active' | 'Paused' | 'Fulfilled' | 'Expired' | 'Removed';
 
 export interface ProductImage {
   id: string;
@@ -65,7 +66,7 @@ export interface ProductRequest {
   keywords: string[];
 }
 
-/** A product on a public profile. Never has contact details. */
+/** A product as buyers see it (product page). Nothing identifies the seller. */
 export interface PublicProduct {
   id: string;
   title: string;
@@ -80,67 +81,5 @@ export interface PublicProduct {
   cityName: string;
   keywords: string[];
   images: ProductImage[];
-  createdAt: string;
-}
-
-/** The owner's view of a requirement. */
-export interface Requirement {
-  id: string;
-  title: string;
-  description: string | null;
-  parentCategoryId: string;
-  parentCategoryName: string;
-  categoryId: string;
-  categoryName: string;
-  budgetMin: number | null;
-  budgetMax: number | null;
-  quantity: number;
-  unitId: string;
-  unitName: string;
-  unitSymbol: string;
-  stateId: string;
-  stateName: string;
-  cityId: string;
-  cityName: string;
-  keywords: string[];
-  /** yyyy-MM-dd */
-  neededBy: string | null;
-  status: RequirementStatus;
-  expiresAt: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** Body of POST /requirements and PUT /requirements/{id}. */
-export interface RequirementRequest {
-  title: string;
-  description: string | null;
-  categoryId: string | null;
-  budgetMin: number | null;
-  budgetMax: number | null;
-  quantity: number | null;
-  unitId: string;
-  stateId: string | null;
-  cityId: string | null;
-  neededBy: string | null;
-  keywords: string[];
-}
-
-/** A requirement on a public profile. Never has contact details. */
-export interface PublicRequirement {
-  id: string;
-  title: string;
-  description: string | null;
-  parentCategoryName: string;
-  categoryName: string;
-  budgetMin: number | null;
-  budgetMax: number | null;
-  quantity: number;
-  unitSymbol: string;
-  stateName: string;
-  cityName: string;
-  keywords: string[];
-  neededBy: string | null;
-  expiresAt: string;
   createdAt: string;
 }

@@ -12,8 +12,8 @@ export interface ComingSoonData {
 }
 
 /**
- * Placeholder for features that aren't built yet (Search, Messages, Products, Requirements, Admin),
- * so every nav item and Home card leads to a clear page rather than a dead button.
+ * Placeholder for features that aren't built yet (Admin for now), so every nav item leads to a clear
+ * page rather than a dead button.
  */
 @Component({
   selector: 'app-coming-soon-page',

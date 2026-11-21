@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { LISTING_PAGE_SIZE, PagedResult, Product, ProductRequest, ProductStatus, PublicProduct } from './listing.models';
+import { LISTING_PAGE_SIZE, PagedResult, Product, ProductRequest, ProductStatus } from './listing.models';
 
 /** The API returns image URLs from its own root; in production that is a different origin from the app. */
 export function absoluteMediaUrl(path: string): string {
@@ -67,14 +67,5 @@ export class ProductService {
 
   removeImage(id: string, imageId: string): Observable<Product> {
     return this.http.delete<Product>(`${this.baseUrl}/${id}/images/${imageId}`).pipe(map(absoluteImages));
-  }
-
-  /** Active products on a public profile. */
-  getPublic(userId: string, page: number, pageSize = LISTING_PAGE_SIZE): Observable<PagedResult<PublicProduct>> {
-    return this.http
-      .get<PagedResult<PublicProduct>>(`${environment.apiBaseUrl}/profile/${encodeURIComponent(userId)}/products`, {
-        params: { page, pageSize },
-      })
-      .pipe(map(absolutePage));
   }
 }

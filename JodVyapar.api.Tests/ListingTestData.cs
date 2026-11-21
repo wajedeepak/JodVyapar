@@ -3,15 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JodVyapar.Api.Features.Catalog;
-using JodVyapar.Api.Features.Requirements;
 
 namespace JodVyapar.Api.Tests;
 
-/// <summary>Request bodies and helpers shared by the Products and Requirements tests.</summary>
+/// <summary>Request bodies and helpers shared by the Products and Search tests.</summary>
 public static class ListingTestData
 {
     public const string Products = "/api/v1/products";
-    public const string Requirements = "/api/v1/requirements";
 
     public static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 1, 2, 3];
     public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
@@ -39,42 +37,11 @@ public static class ListingTestData
         keywords = keywords ?? ["cotton", "yarn"],
     };
 
-    public static object Requirement(
-        string title = "Need cotton yarn",
-        string category = "category:fabrics",
-        decimal? budgetMin = 100,
-        decimal? budgetMax = 200,
-        decimal? quantity = 500,
-        string? state = "MH",
-        string? city = "Pune",
-        string[]? keywords = null,
-        string? neededBy = null) => new
-    {
-        title,
-        description = "Monthly order.",
-        categoryId = SeedIds.For(category),
-        budgetMin,
-        budgetMax,
-        quantity,
-        unitId = SeedIds.For("unit:kg"),
-        stateId = state is null ? (Guid?)null : SeedIds.For($"state:{state}"),
-        cityId = city is null ? (Guid?)null : SeedIds.For($"city:{state ?? "MH"}:{city}"),
-        keywords = keywords ?? ["cotton"],
-        neededBy,
-    };
-
     public static async Task<ProductDto> CreateProductAsync(HttpClient client, string token, object? body = null)
     {
         var response = await TestAccounts.SendAsync(client, HttpMethod.Post, Products, token, body ?? Product());
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<ProductDto>())!;
-    }
-
-    public static async Task<RequirementDto> CreateRequirementAsync(HttpClient client, string token, object? body = null)
-    {
-        var response = await TestAccounts.SendAsync(client, HttpMethod.Post, Requirements, token, body ?? Requirement());
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<RequirementDto>())!;
     }
 
     public static Task<HttpResponseMessage> UploadAsync(

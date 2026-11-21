@@ -99,7 +99,6 @@
   }
 }
 
-.explain,
 .summary {
   color: var(--jv-color-text-muted);
   font-size: var(--jv-font-size-sm);
@@ -110,8 +109,7 @@
   display: none;
 }
 
-.empty,
-.card {
+.empty {
   border: var(--jv-border-width) solid var(--jv-color-border);
   border-radius: var(--jv-radius-lg);
   background: var(--jv-color-surface);

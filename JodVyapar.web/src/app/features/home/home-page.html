@@ -1,6 +1,17 @@
 <div class="jv-stack-lg">
   <app-page-header [title]="greeting()" [subtitle]="subtitle()" />
 
+  @if (auth.activeMode() === 'Buyer') {
+    <form class="search-bar" role="search" aria-label="Search products" (submit)="search($event)" novalidate>
+      <mat-form-field class="search-field" subscriptSizing="dynamic">
+        <mat-label>What do you need? e.g. cotton yarn</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input matInput type="search" enterkeyhint="search" autocomplete="off" [maxlength]="maxLength" [formControl]="searchText" />
+      </mat-form-field>
+      <button mat-flat-button type="submit" class="search-button">Search</button>
+    </form>
+  }
+
   @if (cards().length) {
     <section aria-labelledby="actions-heading" class="jv-stack">
       <h2 id="actions-heading" class="jv-sr-only">What would you like to do?</h2>
@@ -24,11 +35,11 @@
     </section>
   }
 
-  @if (auth.activeMode(); as mode) {
-    <app-top-matches-section [mode]="mode" />
+  @if (auth.activeMode()) {
+    <app-home-deals-section />
   }
 
-  @if (!cards().length) {
+  @if (!auth.activeMode()) {
     <!-- Admin-only account: no marketplace role yet. -->
     <section class="prompt" aria-labelledby="admin-heading">
       <mat-icon class="prompt-icon" aria-hidden="true">admin_panel_settings</mat-icon>

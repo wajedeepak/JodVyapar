@@ -1,5 +1,6 @@
 using JodVyapar.Api.Common;
 using JodVyapar.Api.Common.Paging;
+using JodVyapar.Api.Common.Storage;
 using JodVyapar.Api.Features.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,8 +15,11 @@ namespace JodVyapar.Api.Features.Catalog;
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 public sealed class ProductsController(ProductService products) : ListingControllerBase
 {
-    /// <summary>Above the 2 MB image limit, so a slightly large image gets the friendly field error.</summary>
-    private const long MaxUploadRequestBytes = 5 * 1024 * 1024;
+    /// <summary>
+    /// 1 MB above the image limit (ImageFileInspector.MaxBytes) for the multipart overhead, so a slightly
+    /// large image still reaches the check and gets the friendly field error instead of a bare 413.
+    /// </summary>
+    private const long MaxUploadRequestBytes = ImageFileInspector.MaxBytes + (1024 * 1024);
 
     protected override (string Title, string Detail) NotFoundMessage =>
         ("Product not found.", "This product doesn't exist or is no longer available.");
@@ -65,7 +69,7 @@ public sealed class ProductsController(ProductService products) : ListingControl
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
         ToResponse(await products.DeleteAsync(CurrentUserId, id, cancellationToken), _ => NoContent());
 
-    /// <summary>Adds one image (form field "file"): jpg, png or webp, max 2 MB, max 3 per product.</summary>
+    /// <summary>Adds one image (form field "file"): jpg, png or webp, max 5 MB, max 3 per product.</summary>
     [HttpPost("{id:guid}/images")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxUploadRequestBytes)]

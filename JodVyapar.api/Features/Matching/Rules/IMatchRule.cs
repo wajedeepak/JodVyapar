@@ -10,14 +10,3 @@ public interface IMatchRule
 
     RuleOutcome Evaluate(MatchQuery query, MatchCandidate candidate);
 }
-
-/// <summary>Puts the buyer's and seller's halves of a query/candidate pair the right way round.</summary>
-internal static class MatchSides
-{
-    public static (MatchSubject Buyer, MatchSubject Seller) Of(MatchQuery query, MatchCandidate candidate) =>
-        query.Side == MatchSide.Buyer ? (query, candidate) : (candidate, query);
-
-    /// <summary>True when both units are known and different (unit conversion is out of scope for V1).</summary>
-    public static bool UnitsDiffer(MatchSubject a, MatchSubject b) =>
-        a.UnitId is { } x && b.UnitId is { } y && x != y;
-}

@@ -50,7 +50,7 @@ export function activeFilterCount(filters: SearchFilters): number {
   return [filters.categoryId, filters.stateId, filters.priceMin !== null || filters.priceMax !== null].filter(Boolean).length;
 }
 
-/** True when the user typed something or set a filter (otherwise the API returns "matches for you"). */
+/** True when the user typed something or set a filter (otherwise there is nothing to search for). */
 export function hasSearchInput(filters: SearchFilters): boolean {
   return filters.q.trim().length > 0 || activeFilterCount(filters) > 0;
 }

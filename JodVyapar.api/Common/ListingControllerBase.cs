@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace JodVyapar.Api.Common;
 
-/// <summary>Turns a <see cref="ServiceResult{T}"/> into the API's standard responses (ProblemDetails for 404, ValidationProblemDetails for 400).</summary>
+/// <summary>Turns a <see cref="ServiceResult{T}"/> into the API's standard responses (ProblemDetails for 404, 409 and 429 with a "code", ValidationProblemDetails for 400).</summary>
 public abstract class ListingControllerBase : ControllerBase
 {
     /// <summary>Title and detail of the 404 response, e.g. "Product not found."</summary>
@@ -19,6 +19,13 @@ public abstract class ListingControllerBase : ControllerBase
         if (result.IsNotFound)
         {
             return Problem(statusCode: StatusCodes.Status404NotFound, title: NotFoundMessage.Title, detail: NotFoundMessage.Detail);
+        }
+
+        if (result.Problem is { } problem)
+        {
+            var details = ProblemDetailsFactory.CreateProblemDetails(HttpContext, problem.Status, problem.Title, detail: problem.Detail);
+            details.Extensions["code"] = problem.Code;
+            return new ObjectResult(details) { StatusCode = problem.Status };
         }
 
         if (result.Errors is not null)

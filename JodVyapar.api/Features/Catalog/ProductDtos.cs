@@ -125,7 +125,7 @@ public sealed record ProductDto(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
-/// <summary>What other signed-in users see on a public profile. Deliberately has no contact details.</summary>
+/// <summary>A product as buyers see it. Deliberately has nothing that identifies the seller.</summary>
 public sealed record PublicProductDto(
     Guid Id,
     string Title,

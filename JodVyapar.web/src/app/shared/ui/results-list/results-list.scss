@@ -31,6 +31,7 @@
 }
 
 .retry {
+  --mat-button-text-container-height: var(--jv-control-height-sm);
   --mat-button-text-horizontal-padding: var(--jv-space-2);
   margin-top: var(--jv-space-2);
   margin-left: calc(-1 * var(--jv-space-2));

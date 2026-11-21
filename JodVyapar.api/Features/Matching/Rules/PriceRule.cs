@@ -3,9 +3,9 @@ using JodVyapar.Api.Features.Matching.Engine;
 namespace JodVyapar.Api.Features.Matching.Rules;
 
 /// <summary>
-/// Seller price range against buyer budget range. Price inside the budget = 1; partial overlap =
-/// overlap length / budget length (seller range length when the budget has no upper limit); none = 0.
-/// Not applicable when either side has no range, or when the two are priced per different units.
+/// Product price range against the buyer's budget range (both per the product's unit). Price inside the
+/// budget = 1; partial overlap = overlap length / budget length (price range length when the budget has
+/// no upper limit); none = 0. Not applicable when the search has no budget.
 /// </summary>
 public sealed class PriceRule : IMatchRule
 {
@@ -13,16 +13,10 @@ public sealed class PriceRule : IMatchRule
 
     public RuleOutcome Evaluate(MatchQuery query, MatchCandidate candidate)
     {
-        var (buyer, seller) = MatchSides.Of(query, candidate);
-        if (buyer.Price is not { } budget || seller.Price is not { } price)
+        if (query.Price is not { } budget || candidate.Price is not { } price)
         {
-            // Only worth saying when the query cared about price (not on a search with no price filter).
+            // Only worth saying when the search cared about price (not on a search with no price filter).
             return RuleOutcome.NotApplicable(query.Price is null ? null : "Price not specified");
-        }
-
-        if (MatchSides.UnitsDiffer(buyer, seller))
-        {
-            return RuleOutcome.NotApplicable("Priced in a different unit");
         }
 
         var priceMin = price.Min;

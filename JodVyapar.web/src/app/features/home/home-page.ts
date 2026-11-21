@@ -1,47 +1,38 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { MatInputModule } from '@angular/material/input';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 
 import { ActiveMode } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProductService } from '../../core/listings/product.service';
-import { RequirementService } from '../../core/listings/requirement.service';
 import { RoleActions } from '../../core/profile/role-actions.service';
+import { SEARCH_QUERY_MAX_LENGTH } from '../../core/search/search.models';
 import { Badge, PageHeader, PrimaryButton } from '../../shared/ui';
-import { TopMatchesSection } from './top-matches-section';
+import { HomeDealsSection } from './home-deals-section';
 
 export interface ActionCard {
   title: string;
   description: string;
   icon: string;
   link: string;
-  /** Shows how many of the user's listings are live. */
+  /** Shows how many of the seller's products are live. */
   showsActiveCount?: boolean;
 }
 
-/** What Home offers in each mode. Search follows the mode: products for buyers, requirements for sellers. */
+/**
+ * What Home offers in each mode, besides "Deals needing your action" (both modes). Buyers get the
+ * search bar instead of cards.
+ */
 export const MODE_ACTIONS: Record<ActiveMode, readonly ActionCard[]> = {
-  Buyer: [
-    { title: 'Search products', description: 'Find suppliers by product, city and state.', icon: 'search', link: '/search' },
-    {
-      title: 'Post a requirement',
-      description: 'Tell sellers what you need and let them come to you.',
-      icon: 'post_add',
-      link: '/requirements/new',
-    },
-    {
-      title: 'My requirements',
-      description: 'Edit, pause or renew what you have posted.',
-      icon: 'assignment_turned_in',
-      link: '/my/requirements',
-      showsActiveCount: true,
-    },
-  ],
+  Buyer: [],
   Seller: [
-    { title: 'Add a product', description: 'List what you sell so buyers can find you.', icon: 'add_box', link: '/products/new' },
+    { title: 'Add a product', description: 'List what you sell so buyers can find it.', icon: 'add_box', link: '/products/new' },
     {
       title: 'My products',
       description: 'Edit, pause or remove what you have listed.',
@@ -49,18 +40,12 @@ export const MODE_ACTIONS: Record<ActiveMode, readonly ActionCard[]> = {
       link: '/my/products',
       showsActiveCount: true,
     },
-    {
-      title: 'Browse buyer requirements',
-      description: 'See what buyers are looking for right now.',
-      icon: 'assignment',
-      link: '/search',
-    },
   ],
 };
 
 const ROLE_PROMPTS = {
-  Buyer: { title: 'Buying too?', text: 'Add the Buyer role to post requirements and contact sellers.' },
-  Seller: { title: 'Selling too?', text: 'Add the Seller role to list products and reach new buyers.' },
+  Buyer: { title: 'Buying too?', text: 'Add the Buyer role to find products and request quotes.' },
+  Seller: { title: 'Selling too?', text: 'Add the Seller role to list your products.' },
 } as const;
 
 function greetingFor(hour: number): string {
@@ -72,7 +57,18 @@ function greetingFor(hour: number): string {
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, MatButtonModule, MatIcon, Badge, PageHeader, PrimaryButton, TopMatchesSection],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIcon,
+    MatInputModule,
+    Badge,
+    PageHeader,
+    PrimaryButton,
+    HomeDealsSection,
+  ],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,18 +77,15 @@ export class HomePage {
   protected readonly auth = inject(AuthService);
   protected readonly roleActions = inject(RoleActions);
   private readonly products = inject(ProductService);
-  private readonly requirements = inject(RequirementService);
+  private readonly router = inject(Router);
 
-  /** Live listings for the active mode; null while loading or if it failed (the card just shows no count). */
+  protected readonly maxLength = SEARCH_QUERY_MAX_LENGTH;
+  protected readonly searchText = new FormControl('', { nonNullable: true });
+
+  /** Live products in Selling mode; null while loading, if it failed, or in Buying mode (no count shown). */
   protected readonly activeCount = toSignal(
     toObservable(this.auth.activeMode).pipe(
-      switchMap((mode) => {
-        if (!mode) {
-          return of(null);
-        }
-        const count = mode === 'Seller' ? this.products.countActive() : this.requirements.countActive();
-        return count.pipe(catchError(() => of(null)));
-      }),
+      switchMap((mode) => (mode === 'Seller' ? this.products.countActive().pipe(catchError(() => of(null))) : of(null))),
     ),
     { initialValue: null },
   );
@@ -107,11 +100,11 @@ export class HomePage {
       case 'Buyer':
         return this.auth.canSwitchMode()
           ? "You're in Buying mode. Switch to Selling any time from the top bar or your menu."
-          : 'Find suppliers and tell sellers what you need.';
+          : 'Find the products you need and request quotes from sellers.';
       case 'Seller':
         return this.auth.canSwitchMode()
           ? "You're in Selling mode. Switch to Buying any time from the top bar or your menu."
-          : 'Show buyers what you sell and find new business.';
+          : 'List your products so buyers can find them.';
       default:
         return 'Your admin account is ready.';
     }
@@ -126,6 +119,13 @@ export class HomePage {
     const role = this.roleActions.missingRole();
     return role ? { role, ...ROLE_PROMPTS[role] } : null;
   });
+
+  /** Opens Search with the typed text (or the empty "Search for what you need" page). */
+  protected search(event: Event): void {
+    event.preventDefault();
+    const q = this.searchText.value.trim();
+    this.router.navigate(['/search'], { queryParams: q ? { q } : {} });
+  }
 
   protected addMissingRole(): void {
     const role = this.roleActions.missingRole();

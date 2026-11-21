@@ -37,7 +37,7 @@ mode will re-point the semantic tokens under `[data-theme='dark']` (see the end 
 | Focus | `--jv-focus-outline`, `--jv-focus-outline-offset`: applied globally on `:focus-visible` |
 | Loading | `--jv-color-skeleton`, `--jv-color-skeleton-shine` (used by `<app-skeleton>`) |
 | Motion | `--jv-duration-{fast,base,slow}`, `--jv-ease`, `--jv-transition-colors`. These are 0 under `prefers-reduced-motion` |
-| Sizes | `--jv-icon-size-{sm,md,lg}`, `--jv-control-height`, `--jv-content-width`, `--jv-prose-width`, `--jv-card-width(-wide)`, `--jv-brand-panel-width`, `--jv-top-bar-height`, `--jv-tab-bar-height`, `--jv-avatar-size-{sm,md,lg}` |
+| Sizes | `--jv-icon-size-{sm,md,lg}`, `--jv-control-height`, `--jv-control-height-sm`, `--jv-content-width`, `--jv-prose-width`, `--jv-card-width(-wide)`, `--jv-brand-panel-width`, `--jv-top-bar-height`, `--jv-tab-bar-height`, `--jv-avatar-size-{sm,md,lg}` |
 
 Headings `h1` to `h4` are styled globally. A page has one `h1`, which normally comes from `<app-page-header>`.
 
@@ -77,7 +77,11 @@ Wraps every signed-in page. Add a new signed-in page as a child of the shell rou
   icon + label, an active bar and `aria-current="page"`. It also adds safe-area padding
   (`viewport-fit=cover` is set in `index.html`). Page content gets bottom padding so nothing hides behind the tabs.
 - **From `nav`:** the top bar holds the logo, the same nav items, `<app-mode-switcher>` and the user menu.
-- **Nav items:** Home, Search, Messages and Profile, plus Admin for users who hold the Admin role.
+- **Nav items:** Home, Search (Buying mode only; sellers have no search), Deals and Profile, plus Admin for users
+  who hold the Admin role. Seller-only users see Home, Deals and Profile.
+- **Deals badge:** the shell starts `DealAttention` (`core/deals/deal-attention.service.ts`), which polls
+  `GET deals/attention-count` every 30 seconds while the tab is visible. The Deals item shows the count (red pill,
+  with "(3 need your action)" for screen readers). Pages call `attention.refresh()` after a deal action.
 - **User menu** (`UserMenu`): name, company, role badges, mode switcher (Buyer + Seller users),
   Profile, Admin and Sign out.
 - A "Skip to main content" link appears on keyboard focus.
@@ -101,6 +105,17 @@ The page's `h1` and an optional subtitle. Project actions with `<div pageHeaderA
 `label` (required), `loadingLabel`, `type` (`button` | `submit`), `loading`, `disabled`,
 `fullWidth`. While `loading` the button is disabled, shows a spinner and sets `aria-busy`.
 For `type="button"`, handle `(click)` on the element.
+
+### Button sizes
+Every Material button (`mat-flat-button`, `mat-stroked-button`, `mat-button`, and `<app-primary-button>`) is
+`--jv-control-height` (48px) tall, set once in `styles/_material.scss`, so a row such as Call + Email or
+Accept + Counter + Decline always lines up. Filled and outlined buttons share the same side padding. Never set a
+button's height in a component. The only smaller ones (`--jv-control-height-sm`, 40px) are text actions inside
+other content:
+- `class="jv-banner-action"` for a text button inside `<app-alert-banner>` (Retry, Dismiss, Edit product).
+- `class="jv-compact-action"` for a text button inside a list or a line of text (Retry under results, Resend code).
+- A Retry inside a field hint (`mat-hint`) is smaller still (`--mat-button-text-container-height: auto`), as in
+  `<app-state-city-fields>`.
 
 ### `<app-text-field>`
 The standard text input, bound to a reactive control:
@@ -198,9 +213,9 @@ Choose images by tap or drag and drop, with previews and remove. Checks type and
 tracks the selection: items with `file` are new, items with `id` are already saved. The page uploads and deletes on save.
 
 ### `<app-listing-card title category facts description showImage imageUrl headingLevel link (opened)>`
-One product or requirement in a list. `facts` is a `ListingFact[]` (`productFacts()` / `requirementFacts()` in
-`core/listings/listing-format.ts`; they accept any object with the fields they need, including search cards).
-Slots: `[listingBadge]` (a status or match badge), `[listingExtra]` (owner line, match reasons) and
+One product in a list. `facts` is a `ListingFact[]` (`productFacts()` in `core/listings/listing-format.ts`; it
+accepts any object with the fields it needs, including search cards).
+Slots: `[listingBadge]` (a status or match badge), `[listingExtra]` (seller line, match reasons) and
 `[listingActions]` (buttons). Use `[headingLevel]="3"` when the list sits under an `h2`.
 With `link` (a router link), the title link stretches over the whole card, the card gets a hover state and
 the focus ring, and `opened` fires on click. Links and buttons in the slots stay separately clickable.
@@ -214,11 +229,20 @@ configuration); never work it out in the UI. `matchBadgeText()` gives the same t
 The API's short match reasons (at most 4, positive first) as small chips: tinted with a tick when positive,
 plain otherwise. Renders nothing for an empty list.
 
-### `<app-owner-line [owner]>` and `<app-owner-card [owner] heading isOwn>`
-Who is behind a listing (`OwnerSummary`, which has no email, mobile or GSTIN number).
-`OwnerLine` is the one-line version on result cards: name, company, "GSTIN verified" tick and "View profile".
-`OwnerCard` is the panel on listing pages: avatar, location, verification badges, "View profile" and the disabled
-"Message" button with "Coming soon" (hidden when `isOwn`).
+### `<app-seller-line [seller]>` and `<app-seller-card [seller]>`
+`shared/ui/seller-summary/`. The seller of a product as buyers see it (`SellerSummary`: city, state, verification
+flags and member-since only). Identities are hidden until a deal is finalized, so there is never a name, company,
+contact detail or profile link. `SellerLine` is the result-card version ("Seller in Pune, Maharashtra", a "GSTIN
+verified" tick, "Member since"). `SellerCard` is the "About the seller" panel on the product page; put the
+`<app-request-quote-button>` inside it (the slot) unless it's the viewer's own product.
+
+### `<app-deal-status-chip [status] [isMyTurn]>`
+A deal's status as a badge: Open (info), Finalized (success), Declined and Cancelled (neutral), Expired (warning).
+On an open deal with `isMyTurn`, it says "Your move" (primary) instead.
+
+### `<app-time-left [expiresAt] prefix>`
+"Expires in 2d 4h" with a clock icon, in warning colours under 12 hours, "Expired" once passed. Updates itself every
+30 seconds. Use it for any open offer; `timeLeft()` in `core/deals/deal-format.ts` gives the same text.
 
 ### `<app-results-list [status] [count] [totalCount] [error] [loadingMore] [loadMoreError] [columns] (retry) (loadMore)>`
 A grid of result cards with the standard states: skeletons (`status` `loading`), an error banner with Retry
@@ -227,7 +251,7 @@ A grid of result cards with the standard states: skeletons (`status` `loading`),
 or 3 (full width) from `md`. Optional `errorTitle` and `loadingLabel` change the wording.
 
 ### `<app-status-badge [status]>`
-A listing's status: Active (success), Paused (warning), Fulfilled (info), Expired (neutral).
+A product's status: Active (success), Paused (warning).
 
 ### `<app-pager [page] [pageSize] [totalCount] (pageChange)>`
 Previous, "Page 1 of 3" and Next under a list. Renders nothing when there is only one page.
@@ -237,29 +261,60 @@ Previous, "Page 1 of 3" and Next under a list. Renders nothing when there is onl
 
 ## Search and matching
 
-Feature code lives in `features/search/`; models, the API client and URL helpers in `core/search/`.
+Buyer product search. Feature code lives in `features/search/`; models, the API client and URL helpers in `core/search/`.
 
-- **Mode decides the side, roles decide access.** `/search` shows products in Buying mode (`GET search/products`,
-  Buyer role) and buyer requirements in Selling mode (`GET search/requirements`, Seller role). The API checks the
-  held role. Admin-only accounts see an empty state that points to the profile.
+- **Buyers only.** `/search` is guarded by `roleGuard('Buyer')` and calls `GET search/products` (the API checks the
+  held Buyer role too). Sellers have no search and no view of buyers; the Search nav item shows only in Buying mode.
 - **The URL is the state.** Text, filters and sort are query params (`q`, `categoryId`, `stateId`, `cityId`,
   `priceMin`, `priceMax`, `sort`), read with `filtersFromParams()` and written with `filtersToParams()`
   (`core/search/search-filters.ts`). Bad values fall back to "not set", so a pasted link always works. Typing
   searches after 400 ms (`replaceUrl`, so typing doesn't fill the history); Enter searches straight away.
-- **No text and no filters** means "Matches for you": the API matches the user's own Active listings
-  (`source: 'yourListings'`). If they have none (`hasOwnListings: false`), show an empty state with
-  "Post a requirement" or "Add a product".
-- **Filters:** `SearchFiltersForm` (category then subcategory, state then city, price or budget range) sits in a
-  sticky side panel from `md`. Below `md` a "Filters" button with the active count opens the same form in a
-  bottom sheet (`openFilterSheet()`). Nothing changes until Apply. Active filters show as removable chips, plus a sort select.
-- **Result cards:** `ProductResultCard` and `RequirementResultCard` (`features/search/result-cards.ts`) are used by
-  Search, the "View matches" pages and Home. Opening one goes to `/products/:id` or `/requirements/:id` and calls
-  `SearchService.matchOpened()` (fire and forget).
+- **Nothing to search for:** with no text and no filters the page shows "Search for what you need" and does not
+  call the API. Home's search bar (Buying mode) opens `/search?q=...`.
+- **Filters:** `SearchFiltersForm` (category then subcategory, state then city, price range) sits in a sticky side
+  panel from `md`. Below `md` a "Filters" button with the active count opens the same form in a bottom sheet
+  (`openFilterSheet()`). Nothing changes until Apply. Active filters show as removable chips, plus a sort select.
+- **Result cards:** `ProductResultCard` (`features/search/result-cards.ts`): match badge and reasons, `SellerLine` and
+  `RequestQuoteButton` (see Deals). Opening one goes to `/products/:id` and calls `SearchService.matchOpened()` (fire and forget).
 - **Paging:** "Load more" appends the next page (`<app-results-list>`); a new search starts again at page 1.
-- **Listing pages** (`/products/:id`, `/requirements/:id`) are read-only and extend `ListingDetailBase` (loading,
-  not-found, error with Retry). Viewing your own listing shows an info banner with an Edit link instead of Message.
-- **Matches for one listing:** `/my/products/:id/matches` and `/my/requirements/:id/matches` (`ListingMatchesPage`),
-  reached from "View matches" on Active listings. Home shows "Top matches" (`TopMatchesSection`, `GET matches/top`).
+- **Product page** (`/products/:id`, `GET products/{id}/public`) is read-only and extends `ListingDetailBase` (loading,
+  not-found, error with Retry). The seller is anonymous (`SellerCard`, with "Request quote" inside, and a Report
+  button below). On your own product (`isOwn` from the API) it shows an info banner with Edit instead, and no
+  Request quote or Report; sellers reach it from "Preview" on My products.
+
+## Deals
+
+Feature code lives in `features/deals/`; models, the API client, formatting and the attention count in `core/deals/`.
+The API decides everything (membership, whose turn it is, `availableActions`, whether contact details are sent); the
+UI only shows it. Never work out the rules in the UI.
+
+- **Request quote:** `<app-request-quote-button [product]>` (`request-quote.ts`) on result cards and the product page.
+  It shows only for users holding the Buyer role and opens `RequestQuoteSheet` (dialog or bottom sheet): quantity in
+  the product's unit, optional target price (blank = "price open"), quality, note, delivery state and city (prefilled
+  from the profile; the location fields render only after the prefill), and an optional needed-by date. It shows the
+  live total, a "Below minimum order" notice and the no-contact-details hint, then opens `/deals/:id` with a router
+  `state.notice` ("Quote request sent…", or "You already have an open deal…" when `existing`).
+- **Deals tab** (`/deals`, `DealsPage`): a segmented control (Needs my action, Waiting on them, Finalized, Closed)
+  kept in `?bucket=`, the attention count on the first segment, `<app-deal-card>` items in `<app-results-list>`, an
+  empty state per segment, and a silent refresh every 30 seconds.
+- **`<app-deal-card [deal]>`:** deal number, product image and title, "You are the buyer/seller", the other party as
+  "Seller in {City}, {State}" (company once finalized), quantity, price (or "Price open"), total, quality, the status
+  chip and the time left. The whole card links to the deal; "Your move" cards get a primary border.
+- **Deal page** (`/deals/:id`, `DealPage`): header with the product snapshot, status and the anonymous counterparty;
+  the current offer with the actions in `availableActions` (Accept, Counter, Decline; or "Waiting for the seller to
+  reply" with the time left and Cancel); `<app-counter-form>` inline (quantity, price, quality and note only,
+  prefilled, live total, counters left); `<app-offer-timeline>` (every offer, changed terms highlighted and announced
+  as "changed"); and a Report button. Accept, Decline and Cancel always confirm first; Accept explains that it
+  finalizes the deal and reveals contact details. A 409 (the other party moved, the offer expired) reloads the deal
+  and shows the API's reason in an info banner.
+- **Finalized:** a green "Deal finalized" panel with the agreed terms, and `<app-contact-details-card [contact] [role]>`:
+  name, company, mobile and email as `tel:` / `mailto:` links with Call and Email buttons, GSTIN and location.
+- **Report:** `<app-report-button targetType targetId>` (`report.ts`) opens `ReportSheet` (reason radio group,
+  optional details) and thanks the user with a snackbar. A duplicate report counts as success.
+- **Home:** `<app-home-deals-section>` ("Deals needing your action", up to 3 cards, "View all deals") in both modes. It
+  reloads whenever the attention count changes, so it needs no timer of its own.
+- **Copy:** say "buyer" and "seller", never a name, until a deal is finalized. Prices are "₹135 / kg"; an open price
+  is "Price open"; totals appear only when there is a price.
 
 ## Roles and active mode
 
@@ -294,7 +349,8 @@ The function is `resolveActiveMode()` in `core/auth/active-mode.ts`.
 ## Patterns
 
 **Forms**
-- Use `novalidate` with `(ngSubmit)`, so Enter submits the form.
+- Use `novalidate` with `(ngSubmit)` on `[formGroup]` forms, so Enter submits the form. A plain `<form>` with a
+  single `FormControl` (the search bars) has no NgForm, so use `(submit)` and call `event.preventDefault()`.
 - If the form is invalid, call `markAllAsTouched()` and then `focusFirstInvalid(host)` (from `core/forms/focus-invalid.ts`).
 - On a server error, set the message with `applyServerErrors(form, err)`. It puts field errors on the matching controls; show whatever it returns in an `<app-alert-banner type="error">`.
 - Disable the submit button with `[loading]` while the request runs.
@@ -319,6 +375,17 @@ unsaved-changes warning. Lists and forms share `features/catalog/listing-pages.s
 **Unsaved changes.** An edit page implements `HasUnsavedChanges.confirmLeave()`, and its route sets
 `canDeactivate: [unsavedChangesGuard]`. If the form is dirty, `confirmLeave()` asks with `confirm()`
 ("Discard your changes?"). The page also listens to `window:beforeunload`. See `EditProfilePage`.
+
+**Dialog or bottom sheet.** A short form opened from a page (Request quote, Report) is a dialog from `md` and a
+bottom sheet below it: open it with `openResponsive(dialog, sheet, Component, data)` and, inside the component, use
+`injectOverlay()` for the data and a `close(result)` that works either way (`core/layout/responsive-overlay.ts`).
+Give the component `role="dialog"`, an `aria-labelledby` heading, a close button and
+`width: min(var(--jv-card-width-wide), 100%)`.
+
+**Polling.** Data that the other party can change (deals) refreshes with `pollWhileVisible()`
+(`core/polling/poll-while-visible.ts`): every 30 seconds while the tab is visible, nothing while hidden, at once when
+it becomes visible again. Refresh silently (keep what's on screen), and when something changed, say so in an info
+banner ("The seller just responded.") rather than swapping content under the user. No SignalR.
 
 **Success:** after an action that navigates away, show `MatSnackBar` with a short confirmation
 (for example "Welcome to JodVyapar, Asha! Your account is ready.").

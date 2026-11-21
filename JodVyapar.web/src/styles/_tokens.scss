@@ -139,7 +139,8 @@
   --jv-icon-size-sm: 1.125rem;
   --jv-icon-size-md: 1.5rem;
   --jv-icon-size-lg: 2rem;
-  --jv-control-height: 3rem; // inputs and primary buttons
+  --jv-control-height: 3rem; // inputs and every button (filled, outlined, text), so rows line up
+  --jv-control-height-sm: 2.5rem; // compact text actions inside banners, lists and inline text
   --jv-content-width: 60rem; // app pages
   --jv-prose-width: 45rem; // long-form text
   --jv-card-width: 28rem; // auth card (login)

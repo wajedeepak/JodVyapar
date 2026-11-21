@@ -3,7 +3,7 @@ using JodVyapar.Api.Common.Text;
 
 namespace JodVyapar.Api.Common.Validation;
 
-/// <summary>Validation rules shared by Products and Requirements.</summary>
+/// <summary>Validation rules for product listings.</summary>
 public static class ListingRules
 {
     public const int TitleMaxLength = 120;

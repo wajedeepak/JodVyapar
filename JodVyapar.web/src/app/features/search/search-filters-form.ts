@@ -34,7 +34,7 @@ function toAmount(value: string): number | null {
 }
 
 /**
- * Category then subcategory, state then city, and a price (or budget) range. Starts from `filters`
+ * Category then subcategory, state then city, and a price range. Starts from `filters`
  * and emits the chosen values on Apply; nothing changes the search until then. Used in the desktop
  * side panel and in the mobile bottom sheet (FilterSheet).
  */
@@ -64,7 +64,7 @@ function toAmount(value: string): number | null {
         </fieldset>
 
         <fieldset>
-          <legend>{{ priceLabel() }} per unit (₹)</legend>
+          <legend>Price per unit (₹)</legend>
           <div class="price">
             <mat-form-field>
               <mat-label>Min</mat-label>
@@ -153,8 +153,6 @@ export class SearchFiltersForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly filters = input<FilterValues>(NO_FILTERS);
-  /** "Price" for products, "Budget" for requirements. */
-  readonly priceLabel = input('Price');
 
   readonly apply = output<FilterValues>();
 
@@ -198,7 +196,7 @@ export class SearchFiltersForm implements OnInit {
     const priceMin = toAmount(value.priceMin);
     const priceMax = toAmount(value.priceMax);
     if (priceMin !== null && priceMax !== null && priceMax < priceMin) {
-      this.rangeError.set(`Maximum ${this.priceLabel().toLowerCase()} can't be less than the minimum.`);
+      this.rangeError.set("Maximum price can't be less than the minimum.");
       return;
     }
 

@@ -19,16 +19,16 @@ public sealed class MatchingEngineTests
     [Fact]
     public void WeightedAverage_OfApplicableRules()
     {
-        // (40 x 1 + 20 x 0.5) / (40 + 20) = 83.3 -> 83
+        // (45 x 1 + 25 x 0.5) / (45 + 25) = 82.1 -> 82
         var result = Score(null, Rule("Category", 1), Rule("Keywords", 0.5m));
 
-        Assert.Equal(83, result.Score);
+        Assert.Equal(82, result.Score);
     }
 
     [Fact]
     public void NotApplicableRules_AreLeftOutOfTheDenominator()
     {
-        var result = Score(null, Rule("Category", 1), NotApplicable("Budget"), NotApplicable("Quantity"));
+        var result = Score(null, Rule("Category", 1), NotApplicable("Budget"), NotApplicable("Location"));
 
         Assert.Equal(100, result.Score);
     }
@@ -41,7 +41,7 @@ public sealed class MatchingEngineTests
     public void Rounds_HalfAwayFromZero()
     {
         // Weights 1 and 1: (1 x 1 + 1 x 0.69) / 2 = 0.845 -> 84.5 -> 85
-        var options = Options(o => o.Weights = new MatchWeights { Category = 1, Keywords = 1, Location = 0, Budget = 0, Quantity = 0 });
+        var options = Options(o => o.Weights = new MatchWeights { Category = 1, Keywords = 1, Location = 0, Budget = 0 });
 
         Assert.Equal(85, Score(options, Rule("Category", 1), Rule("Keywords", 0.69m)).Score);
     }
@@ -100,21 +100,21 @@ public sealed class MatchingEngineTests
             Rule("Location", 0, "Different state"),
             Rule("Keywords", 1, "2 matching keywords"),
             Rule("Category", 1, "Same category"),
-            Rule("Quantity", 0.2m, "Below minimum order"));
+            Rule("Budget", 0.2m, "Price partly in budget"));
 
-        Assert.Equal(["Same category", "2 matching keywords", "Different state", "Below minimum order"], result.Reasons.Select(r => r.Text));
+        Assert.Equal(["Same category", "2 matching keywords", "Different state", "Price partly in budget"], result.Reasons.Select(r => r.Text));
         Assert.Equal([true, true, false, false], result.Reasons.Select(r => r.IsPositive));
     }
 
     [Fact]
-    public void FullExample_RequirementAgainstProduct()
+    public void FullExample_SearchAgainstProduct()
     {
-        var requirement = Buyer(Fabrics, Textiles, ["cotton", "yarn"], Maharashtra, Pune, Range(100, 200), 500, Kg);
-        var product = Candidate(Fabrics, Textiles, ["cotton", "yarn", "combed"], state: Maharashtra, city: Mumbai, price: Range(150, 300), quantity: 50, unit: Kg);
+        var search = Buyer(Fabrics, Textiles, ["cotton", "yarn"], Maharashtra, Pune, Range(100, 200));
+        var product = Candidate(Fabrics, Textiles, ["cotton", "yarn", "combed"], state: Maharashtra, city: Mumbai, price: Range(150, 300));
 
-        var result = Engine().Score(requirement, product);
+        var result = Engine().Score(search, product);
 
-        // Category 40x1 + Keywords 20x1 + Location 15x0.6 + Budget 15x0.5 + Quantity 10x1 = 86.5 / 100 -> 87
+        // Category 45x1 + Keywords 25x1 + Location 15x0.6 + Budget 15x0.5 = 86.5 / 100 -> 87
         Assert.Equal(87, result.Score);
         Assert.Equal(MatchLabel.Best, result.Label);
         Assert.Contains(result.Reasons, r => r.Text == "Same category");
@@ -123,8 +123,8 @@ public sealed class MatchingEngineTests
     [Fact]
     public void IsDeterministic()
     {
-        var query = Buyer(Fabrics, Textiles, ["cotton"], Maharashtra, Pune, Range(100, 200), 500, Kg);
-        var candidate = Candidate(Yarn, Textiles, ["cotton"], state: Gujarat, city: Surat, price: Range(90, 120), quantity: 1000, unit: Kg);
+        var query = Buyer(Fabrics, Textiles, ["cotton"], Maharashtra, Pune, Range(100, 200));
+        var candidate = Candidate(Yarn, Textiles, ["cotton"], state: Gujarat, city: Surat, price: Range(90, 120));
         var engine = Engine();
 
         Assert.Equal(engine.Score(query, candidate), engine.Score(query, candidate), new ResultComparer());
@@ -135,7 +135,7 @@ public sealed class MatchingEngineTests
     {
         Assert.True(new MatchingOptions().IsValid());
         Assert.False(Options(o => o.GoodMatchThreshold = 90).IsValid());
-        Assert.False(Options(o => o.Weights = new MatchWeights { Category = 0, Keywords = 0, Location = 0, Budget = 0, Quantity = 0 }).IsValid());
+        Assert.False(Options(o => o.Weights = new MatchWeights { Category = 0, Keywords = 0, Location = 0, Budget = 0 }).IsValid());
         Assert.False(Options(o => o.MaxCandidates = 0).IsValid());
     }
 
@@ -165,7 +165,7 @@ public sealed class MatchRankerTests
 
         var ranked = Ranker().Rank(query, [related, unrelated, exact], MatchSort.Best);
 
-        Assert.Equal([exact.ListingId, related.ListingId], ranked.Select(m => m.Candidate.ListingId));
+        Assert.Equal([exact.ProductId, related.ProductId], ranked.Select(m => m.Candidate.ProductId));
     }
 
     [Theory]
@@ -187,7 +187,7 @@ public sealed class MatchRankerTests
 
         var ranked = Ranker().Rank(Buyer(category: Fabrics, parent: Textiles), [older, newer], MatchSort.Best);
 
-        Assert.Equal([newer.ListingId, older.ListingId], ranked.Select(m => m.Candidate.ListingId));
+        Assert.Equal([newer.ProductId, older.ProductId], ranked.Select(m => m.Candidate.ProductId));
     }
 
     [Fact]
@@ -198,20 +198,7 @@ public sealed class MatchRankerTests
 
         var ranked = Ranker().Rank(Buyer(category: Fabrics, parent: Textiles), [bestButOld, weakerButNew], MatchSort.Newest);
 
-        Assert.Equal([weakerButNew.ListingId, bestButOld.ListingId], ranked.Select(m => m.Candidate.ListingId));
-    }
-
-    [Fact]
-    public void RankAcross_KeepsEachCandidatesBestQuery()
-    {
-        var fabricsQuery = Buyer(category: Fabrics, parent: Textiles);
-        var spicesQuery = Buyer(category: Spices, parent: Agriculture);
-        var spice = Candidate(category: Spices, parent: Agriculture);
-
-        var match = Assert.Single(Ranker().RankAcross([fabricsQuery, spicesQuery], [spice], MatchSort.Best));
-
-        Assert.Equal(1, match.QueryIndex);
-        Assert.Equal(100, match.Result.Score);
+        Assert.Equal([weakerButNew.ProductId, bestButOld.ProductId], ranked.Select(m => m.Candidate.ProductId));
     }
 }
 

@@ -9,13 +9,9 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
-import { formatMoneyRange, formatQuantity, requirementFacts } from '../../core/listings/listing-format';
-import { amountValidator, notBelow, notPastDate } from '../../core/listings/listing-validators';
-import { PagedResult, Product, Requirement } from '../../core/listings/listing.models';
-import { PublicProductsSection } from '../profile/public-products-section';
-import { PublicRequirementsSection } from '../profile/public-requirements-section';
-import { MyRequirementsPage } from '../requirements/my-requirements-page';
-import { RequirementFormPage } from '../requirements/requirement-form-page';
+import { formatMoneyRange, formatQuantity, productFacts } from '../../core/listings/listing-format';
+import { amountValidator, notBelow } from '../../core/listings/listing-validators';
+import { PagedResult, Product } from '../../core/listings/listing.models';
 import { ImagePicker, PickerImage, normalizeKeywords } from '../../shared/ui';
 import { storeTestSession } from '../../testing/session';
 import { MyProductsPage } from './my-products-page';
@@ -44,32 +40,6 @@ const product: Product = {
   keywords: [],
   status: 'Active',
   images: [],
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-};
-
-const requirement: Requirement = {
-  id: 'r1',
-  title: 'Need yarn',
-  description: null,
-  parentCategoryId: 'cat',
-  parentCategoryName: 'Textiles',
-  categoryId: 'sub',
-  categoryName: 'Yarn',
-  budgetMin: null,
-  budgetMax: null,
-  quantity: 500,
-  unitId: 'kg',
-  unitName: 'Kilogram',
-  unitSymbol: 'kg',
-  stateId: 's1',
-  stateName: 'Maharashtra',
-  cityId: 'c1',
-  cityName: 'Pune',
-  keywords: [],
-  neededBy: null,
-  status: 'Active',
-  expiresAt: '2027-01-09T00:00:00Z',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
@@ -114,8 +84,8 @@ describe('listing helpers', () => {
     expect(formatQuantity(1500.5, 'kg')).toBe('1,500.5 kg');
   });
 
-  it('leaves optional facts out of a requirement', () => {
-    expect(requirementFacts(requirement).map((f) => f.text)).toEqual(['Needs 500 kg', 'Pune, Maharashtra']);
+  it('describes a product by price per unit, minimum order and location', () => {
+    expect(productFacts(product).map((f) => f.text)).toEqual(['₹100 – ₹150 / kg', 'Minimum order 50 kg', 'Pune, Maharashtra']);
   });
 
   it('accepts amounts above zero with up to 2 decimals', () => {
@@ -136,13 +106,6 @@ describe('listing helpers', () => {
     expect(form.controls.max.errors).toEqual({ range: true });
     form.controls.max.setValue('100');
     expect(form.controls.max.errors).toBeNull();
-  });
-
-  it('rejects a past date unless it is the saved one', () => {
-    const validator = notPastDate(() => '2020-01-01');
-    expect(validator(new FormControl('2020-01-01'))).toBeNull();
-    expect(validator(new FormControl('2020-01-02'))).toEqual({ pastDate: true });
-    expect(validator(new FormControl(''))).toBeNull();
   });
 
   it('normalizes keywords the same way as the API', () => {
@@ -179,14 +142,14 @@ describe('ImagePicker', () => {
     expect(el.querySelectorAll('.preview').length).toBe(1);
   });
 
-  it('rejects other file types and files over 2 MB', () => {
+  it('rejects other file types and files over 5 MB', () => {
     const { fixture, el, choose } = setup();
 
     choose(new File(['x'], 'a.pdf', { type: 'application/pdf' }));
     expect(el.textContent).toContain('Please choose JPG, PNG or WebP images.');
 
-    choose(png('big.png', 2 * 1024 * 1024 + 1));
-    expect(el.textContent).toContain('Each image must be 2 MB or smaller.');
+    choose(png('big.png', 5 * 1024 * 1024 + 1));
+    expect(el.textContent).toContain('Each image must be 5 MB or smaller.');
     expect(fixture.componentInstance.images()).toEqual([]);
   });
 
@@ -484,155 +447,5 @@ describe('ProductFormPage', () => {
 
     expect(el.querySelector('h1')?.textContent).toContain('Product not found');
     expect(el.querySelector('a[href="/my/products"]')).not.toBeNull();
-  });
-});
-
-describe('MyRequirementsPage', () => {
-  beforeEach(configure);
-  afterEach(() => http().verify());
-
-  const mine = urlIs(`${api}/requirements/mine`);
-
-  function loaded(items: Requirement[]) {
-    const fixture = TestBed.createComponent(MyRequirementsPage);
-    fixture.detectChanges();
-    http().expectOne(mine).flush(pageOf(items));
-    fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement };
-  }
-
-  it('shows the expiry date and renews', () => {
-    const { fixture, el } = loaded([requirement]);
-    expect(el.textContent).toContain('Expires on 9 Jan 2027');
-
-    buttonNamed(el, 'Renew').click();
-    http().expectOne(`${api}/requirements/r1/renew`).flush({ ...requirement, expiresAt: '2027-03-01T00:00:00Z' });
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('Expires on 1 Mar 2027');
-  });
-
-  it('offers Renew but not Pause on an expired requirement', () => {
-    const { el } = loaded([{ ...requirement, status: 'Expired' }]);
-    expect(el.textContent).toContain('Expired on');
-    expect(buttonNamed(el, 'Renew')).toBeTruthy();
-    expect(() => buttonNamed(el, 'Pause')).toThrow();
-  });
-
-  it('marks as fulfilled after confirmation, leaving only Delete', () => {
-    const { fixture, el } = loaded([requirement]);
-    answerConfirm(true);
-
-    buttonNamed(el, 'Mark fulfilled').click();
-    http().expectOne(`${api}/requirements/r1/fulfill`).flush({ ...requirement, status: 'Fulfilled' });
-    fixture.detectChanges();
-
-    expect(el.querySelector('app-status-badge')?.textContent).toContain('Fulfilled');
-    expect(() => buttonNamed(el, 'Renew')).toThrow();
-    expect(buttonNamed(el, 'Delete')).toBeTruthy();
-  });
-
-  it('shows the reason when the API refuses an action', () => {
-    const { el } = loaded([requirement]);
-
-    buttonNamed(el, 'Renew').click();
-    http()
-      .expectOne(`${api}/requirements/r1/renew`)
-      .flush({ errors: { status: ["A fulfilled requirement can't be renewed."] } }, { status: 400, statusText: 'Bad Request' });
-
-    expect(document.body.textContent).toContain("A fulfilled requirement can't be renewed.");
-  });
-});
-
-describe('RequirementFormPage', () => {
-  beforeEach(configure);
-  afterEach(() => http().verify());
-
-  it('posts the requirement with blank optional fields as null', () => {
-    const { fixture, form, navigate, submit } = formSetup(RequirementFormPage);
-    http().expectOne(`${api}/profile/me`).flush(myProfile);
-    flushLookups(fixture);
-    form.patchValue({ title: 'Need yarn', parentCategoryId: 'cat', categoryId: 'sub', quantity: '500', unitId: 'kg' });
-
-    submit();
-
-    const request = http().expectOne(`${api}/requirements`);
-    expect(request.request.body).toEqual({
-      title: 'Need yarn',
-      description: null,
-      categoryId: 'sub',
-      budgetMin: null,
-      budgetMax: null,
-      quantity: 500,
-      unitId: 'kg',
-      stateId: 's1',
-      cityId: 'c1',
-      neededBy: null,
-      keywords: [],
-    });
-    request.flush(requirement);
-
-    expect(navigate).toHaveBeenCalledWith(['/my/requirements']);
-  });
-
-  it('opens More details when an optional field is invalid', () => {
-    const { fixture, form, page, submit } = formSetup(RequirementFormPage);
-    http().expectOne(`${api}/profile/me`).flush(myProfile);
-    flushLookups(fixture);
-    form.patchValue({ title: 'Need yarn', parentCategoryId: 'cat', categoryId: 'sub', quantity: '500', unitId: 'kg', neededBy: '2020-01-01' });
-
-    submit();
-
-    expect(page.moreOpen()).toBe(true);
-    http().expectNone(`${api}/requirements`);
-  });
-
-  it('keeps a past needed-by date that was already saved', () => {
-    const { fixture, form } = formSetup(RequirementFormPage, 'r1');
-    http().expectOne(`${api}/requirements/r1`).flush({ ...requirement, neededBy: '2020-01-01' });
-    flushLookups(fixture);
-
-    expect(form.controls['neededBy'].valid).toBe(true);
-  });
-});
-
-describe('public profile sections', () => {
-  beforeEach(configure);
-  afterEach(() => http().verify());
-
-  function section<T extends PublicProductsSection | PublicRequirementsSection>(component: Type<T>) {
-    const fixture = TestBed.createComponent(component);
-    fixture.componentRef.setInput('userId', 'u1');
-    fixture.componentRef.setInput('companyName', 'Kumar Traders');
-    fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement };
-  }
-
-  it('lists products without any owner actions', () => {
-    const { fixture, el } = section(PublicProductsSection);
-    http().expectOne(urlIs(`${api}/profile/u1/products`)).flush(pageOf([{ ...product, description: 'Soft.' }]));
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('Cotton yarn');
-    expect(el.textContent).toContain('Soft.');
-    expect(el.querySelector('button')).toBeNull();
-  });
-
-  it('shows an empty state', () => {
-    const { fixture, el } = section(PublicRequirementsSection);
-    http().expectOne(urlIs(`${api}/profile/u1/requirements`)).flush(pageOf([]));
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('Kumar Traders has no open requirements right now.');
-  });
-
-  it('shows an error with Retry', () => {
-    const { fixture, el } = section(PublicProductsSection);
-    http().expectOne(urlIs(`${api}/profile/u1/products`)).flush({}, { status: 500, statusText: 'Server Error' });
-    fixture.detectChanges();
-    expect(el.textContent).toContain("Couldn't load products");
-
-    buttonNamed(el, 'Retry').click();
-    http().expectOne(urlIs(`${api}/profile/u1/products`)).flush(pageOf([]));
   });
 });

@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
-using JodVyapar.Api.Common.Activity;
 using JodVyapar.Api.Features.Identity;
 using JodVyapar.Api.Features.Profiles;
 using Microsoft.AspNetCore.Identity;
@@ -179,92 +177,9 @@ public sealed class ProfileTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task PublicProfile_ShowsBusinessInfo_AndHidesContactDetails()
-    {
-        var owner = await RegisterAsync(["Buyer", "Seller"]);
-        await TestAccounts.SendAsync(_client, HttpMethod.Put, MeUrl, owner.AccessToken, ValidUpdate(gstin: "27ABCDE1234F1Z5"));
-        var viewer = await RegisterAsync(["Buyer"]);
-
-        var response = await TestAccounts.SendAsync(_client, HttpMethod.Get, $"/api/v1/profile/{owner.User.Id}", viewer.AccessToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.Content.ReadAsStringAsync();
-        var profile = JsonSerializer.Deserialize<PublicProfileDto>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        Assert.Equal("Asha P. Patel", profile!.FullName);
-        Assert.Equal("Patel Fabrics LLP", profile.CompanyName);
-        Assert.Equal("Pune", profile.CityName);
-        Assert.Equal("Maharashtra", profile.StateName);
-        Assert.Equal(["Buyer", "Seller"], profile.Roles);
-        Assert.Equal("We make cotton fabric.", profile.About);
-        Assert.True(profile.IsEmailVerified);
-        Assert.False(profile.IsGstinVerified);
-
-        // No contact details, by field name or by value.
-        using var document = JsonDocument.Parse(json);
-        var fields = document.RootElement.EnumerateObject().Select(p => p.Name.ToLowerInvariant()).ToList();
-        Assert.DoesNotContain("email", fields);
-        Assert.DoesNotContain("mobile", fields);
-        Assert.DoesNotContain("gstin", fields);
-        Assert.DoesNotContain(owner.User.Email, json, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("9123456780", json);
-        Assert.DoesNotContain("27ABCDE1234F1Z5", json, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task PublicProfile_ForUnknownUser_IsNotFound()
-    {
-        var viewer = await RegisterAsync();
-
-        var response = await TestAccounts.SendAsync(_client, HttpMethod.Get, $"/api/v1/profile/{Guid.NewGuid()}", viewer.AccessToken);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task PublicProfile_ForUnverifiedOrDisabledUser_IsNotFound()
-    {
-        var viewer = await RegisterAsync();
-        var unverifiedEmail = TestAccounts.UniqueEmail();
-        await TestAccounts.RegisterAsync(_client, factory, unverifiedEmail);
-        var disabled = await RegisterAsync();
-
-        Guid unverifiedId = default;
-        await factory.WithDbAsync(async db =>
-        {
-            unverifiedId = await db.Users.Where(u => u.Email == unverifiedEmail).Select(u => u.Id).SingleAsync();
-            await db.Users.Where(u => u.Id == disabled.User.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsDeleted, true));
-        });
-
-        foreach (var userId in new[] { unverifiedId, disabled.User.Id })
-        {
-            var response = await TestAccounts.SendAsync(_client, HttpMethod.Get, $"/api/v1/profile/{userId}", viewer.AccessToken);
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        }
-    }
-
-    [Fact]
-    public async Task PublicProfile_LogsProfileViewed_OnlyWhenViewerIsNotTheOwner()
-    {
-        var owner = await RegisterAsync();
-        var viewer = await RegisterAsync();
-
-        await TestAccounts.SendAsync(_client, HttpMethod.Get, $"/api/v1/profile/{owner.User.Id}", owner.AccessToken);
-        await TestAccounts.SendAsync(_client, HttpMethod.Get, $"/api/v1/profile/{owner.User.Id}", viewer.AccessToken);
-
-        await factory.WithDbAsync(async db =>
-        {
-            var events = await db.Set<ActivityEvent>().Where(e => e.TargetId == owner.User.Id).ToListAsync();
-            var viewed = Assert.Single(events);
-            Assert.Equal(ActivityEventTypes.ProfileViewed, viewed.EventType);
-            Assert.Equal(viewer.User.Id, viewed.ActorUserId);
-            Assert.Equal(ActivityTargetTypes.User, viewed.TargetType);
-        });
-    }
-
-    [Fact]
     public async Task UserWithoutCompanyProfile_MustAddCompanyDetailsBeforeAddingARole()
     {
-        var (userId, token) = await CreateAdminWithoutCompanyAsync();
+        var (_, token) = await CreateAdminWithoutCompanyAsync();
 
         var me = await (await TestAccounts.SendAsync(_client, HttpMethod.Get, MeUrl, token)).Content.ReadFromJsonAsync<MyProfileDto>();
         Assert.Null(me!.Company);
@@ -281,19 +196,12 @@ public sealed class ProfileTests(ApiFactory factory)
         var added = await TestAccounts.SendAsync(_client, HttpMethod.Post, "/api/v1/profile/me/roles", token, new { role = "Buyer" });
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
         Assert.Equal(["Buyer", "Admin"], (await added.Content.ReadFromJsonAsync<AuthResponse>())!.User.Roles);
-
-        // The public view never advertises the Admin role.
-        var viewer = await RegisterAsync();
-        var profile = await (await TestAccounts.SendAsync(_client, HttpMethod.Get, $"/api/v1/profile/{userId}", viewer.AccessToken))
-            .Content.ReadFromJsonAsync<PublicProfileDto>();
-        Assert.Equal(["Buyer"], profile!.Roles);
     }
 
     [Theory]
     [InlineData("GET", MeUrl)]
     [InlineData("PUT", MeUrl)]
     [InlineData("POST", "/api/v1/profile/me/roles")]
-    [InlineData("GET", "/api/v1/profile/00000000-0000-0000-0000-000000000001")]
     public async Task ProfileEndpoints_WithoutToken_AreUnauthorized(string method, string url)
     {
         var response = await TestAccounts.SendAsync(_client, new HttpMethod(method), url, token: null, method == "GET" ? null : ValidUpdate());

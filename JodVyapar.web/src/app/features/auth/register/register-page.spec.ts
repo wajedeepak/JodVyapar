@@ -55,11 +55,11 @@ describe('RegisterPage roles', () => {
     return { fixture, el, http, cards, submit, fillDetails };
   }
 
-  it('offers "I want to buy" and "I want to sell", with neither preselected', () => {
+  it('offers Buy and Sell, describing what each role does, with neither preselected', () => {
     const { cards } = setup();
     expect(cards().map((c) => c.textContent)).toEqual([
-      expect.stringContaining('I want to buy'),
-      expect.stringContaining('I want to sell'),
+      expect.stringContaining('Find products and request quotes.'),
+      expect.stringContaining('List products.'),
     ]);
     expect(cards().map((c) => c.getAttribute('aria-checked'))).toEqual(['false', 'false']);
   });

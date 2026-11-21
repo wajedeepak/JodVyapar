@@ -1,0 +1,192 @@
+@switch (status()) {
+  @case ('loading') {
+    <div class="page" aria-busy="true">
+      <span class="jv-sr-only" role="status">Loading deal…</span>
+      <app-skeleton shape="title" width="40%" />
+      <app-skeleton shape="block" />
+      <app-skeleton shape="block" />
+    </div>
+  }
+
+  @case ('not-found') {
+    <section class="card">
+      <app-empty-state icon="handshake" title="Deal not found" message="This deal doesn't exist or you're not part of it." [headingLevel]="1">
+        <div emptyStateActions>
+          <a mat-flat-button routerLink="/deals">Go to deals</a>
+        </div>
+      </app-empty-state>
+    </section>
+  }
+
+  @case ('error') {
+    <h1 class="jv-sr-only">Deal</h1>
+    <app-alert-banner type="error" title="Couldn't load this deal">
+      <p>{{ loadError() }}</p>
+      <button mat-button type="button" class="jv-banner-action" (click)="reload()">Retry</button>
+    </app-alert-banner>
+  }
+
+  @case ('ready') {
+    @if (deal(); as d) {
+      <div class="page">
+        <a class="back" routerLink="/deals"><mat-icon aria-hidden="true">arrow_back</mat-icon>Deals</a>
+
+        @if (notice(); as message) {
+          <app-alert-banner type="info" role="status">
+            <p>{{ message }}</p>
+            <button mat-button type="button" class="jv-banner-action" (click)="notice.set(null)">Dismiss</button>
+          </app-alert-banner>
+        }
+        @if (actionError(); as message) {
+          <app-alert-banner type="error">{{ message }}</app-alert-banner>
+        }
+
+        <!-- Header: the product as it was requested, and who's who. -->
+        <header class="card header">
+          <div class="media" aria-hidden="true">
+            @if (d.product.imageUrl; as url) {
+              <img [src]="url" alt="" />
+            } @else {
+              <mat-icon>image</mat-icon>
+            }
+          </div>
+          <div class="heading">
+            <div class="meta-row">
+              <span class="number">{{ d.dealNumber }}</span>
+              <app-deal-status-chip [status]="d.status" [isMyTurn]="d.isMyTurn" />
+            </div>
+            <h1>{{ d.product.title }}</h1>
+            <p class="muted">{{ d.product.categoryName }} · listed at {{ listed() }}</p>
+            <p>
+              You are the <strong>{{ d.myRole === 'Buyer' ? 'buyer' : 'seller' }}</strong>.
+              @if (!d.counterparty.contact) {
+                {{ d.counterparty.role }} in {{ d.counterparty.cityName }}, {{ d.counterparty.stateName }}.
+              }
+            </p>
+            @if (!d.counterparty.contact) {
+              <div class="badges">
+                @if (d.counterparty.isEmailVerified) {
+                  <app-badge variant="success" icon="verified">Email verified</app-badge>
+                }
+                @if (d.counterparty.isGstinVerified) {
+                  <app-badge variant="success" icon="verified">GSTIN verified</app-badge>
+                }
+                <app-badge icon="event">Member since {{ d.counterparty.memberSince | date: 'MMM y' }}</app-badge>
+              </div>
+            }
+            <p class="muted small">
+              <mat-icon aria-hidden="true">local_shipping</mat-icon>
+              Deliver to {{ d.deliveryCityName }}, {{ d.deliveryStateName }}
+              @if (neededBy(); as date) {
+                · needed by {{ date }}
+              }
+            </p>
+          </div>
+        </header>
+
+        @switch (d.status) {
+          @case ('Finalized') {
+            <section class="card finalized" aria-labelledby="final-heading">
+              <h2 id="final-heading"><mat-icon aria-hidden="true">handshake</mat-icon>Deal finalized</h2>
+              <p class="muted">Agreed terms. These can't change.</p>
+              <dl class="terms">
+                @for (line of agreedLines(); track line.label) {
+                  <div [class.wide]="line.label === 'Quality'"><dt>{{ line.label }}</dt><dd>{{ line.value }}</dd></div>
+                }
+              </dl>
+            </section>
+            @if (d.counterparty.contact; as contact) {
+              <app-contact-details-card [contact]="contact" [role]="d.counterparty.role" />
+            }
+          }
+
+          @case ('Open') {
+            <section class="card current" aria-labelledby="current-heading">
+              <div class="current-head">
+                <h2 id="current-heading">
+                  @if (latest()?.isMine) {
+                    Your latest offer
+                  } @else {
+                    Latest offer from the {{ other() }}
+                  }
+                </h2>
+                @if (d.expiresAt; as expiresAt) {
+                  <app-time-left [expiresAt]="expiresAt" />
+                }
+              </div>
+              <dl class="terms">
+                @for (line of currentLines(); track line.label) {
+                  <div [class.wide]="line.label === 'Quality'"><dt>{{ line.label }}</dt><dd>{{ line.value }}</dd></div>
+                }
+              </dl>
+              @if (d.currentTerms.isBelowMoq) {
+                <p class="flag"><mat-icon aria-hidden="true">info</mat-icon>Below the minimum order</p>
+              }
+
+              @if (countering()) {
+                <app-counter-form
+                  [terms]="d.currentTerms"
+                  [unitSymbol]="d.product.unitSymbol"
+                  [minOrderQty]="d.product.minOrderQty"
+                  [countersLeft]="d.countersLeft"
+                  [sending]="busy() === 'counter'"
+                  (send)="sendCounter($event)"
+                  (cancelled)="countering.set(false)"
+                />
+              } @else if (d.isMyTurn) {
+                @if (d.currentTerms.pricePerUnit === null) {
+                  <p class="muted">The buyer asked for your price. Counter with your price per {{ d.product.unitSymbol }}, or decline.</p>
+                } @else if (!can().has('counter')) {
+                  <p class="muted">No counter-offers are left on this deal. You can accept or decline.</p>
+                }
+                <div class="actions">
+                  @if (can().has('accept')) {
+                    <app-primary-button label="Accept" loadingLabel="Accepting…" [loading]="busy() === 'accept'" [disabled]="busy() !== null" (click)="accept()" />
+                  }
+                  @if (can().has('counter')) {
+                    <button mat-stroked-button type="button" [disabled]="busy() !== null" (click)="startCounter()">Counter</button>
+                  }
+                  @if (can().has('decline')) {
+                    <button mat-button type="button" class="danger" [disabled]="busy() !== null" (click)="decline()">Decline</button>
+                  }
+                </div>
+                @if (can().has('counter')) {
+                  <p class="muted small">{{ d.countersLeft === 1 ? '1 counter-offer left' : d.countersLeft + ' counter-offers left' }} on this deal.</p>
+                }
+              } @else {
+                <p class="waiting">
+                  <mat-icon aria-hidden="true">hourglass_top</mat-icon>
+                  Waiting for the {{ other() }} to reply.
+                </p>
+                @if (can().has('cancel')) {
+                  <div class="actions">
+                    <button mat-button type="button" class="danger" [disabled]="busy() !== null" (click)="cancel()">Cancel deal</button>
+                  </div>
+                }
+              }
+            </section>
+          }
+
+          @default {
+            <section class="card closed" aria-labelledby="closed-heading">
+              <h2 id="closed-heading">Deal {{ d.status.toLowerCase() }}</h2>
+              <p class="muted">{{ closedMessage() }} Nothing more can happen on this deal.</p>
+              @if (d.myRole === 'Buyer') {
+                <a mat-stroked-button [routerLink]="['/products', d.product.productId]">View the product</a>
+              }
+            </section>
+          }
+        }
+
+        <section class="history" aria-labelledby="history-heading">
+          <h2 id="history-heading">History</h2>
+          <app-offer-timeline [offers]="d.offers" [unitSymbol]="d.product.unitSymbol" />
+        </section>
+
+        <div class="footer">
+          <app-report-button targetType="Deal" [targetId]="d.id" />
+        </div>
+      </div>
+    }
+  }
+}

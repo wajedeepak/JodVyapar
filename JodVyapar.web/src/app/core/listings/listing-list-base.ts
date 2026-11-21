@@ -14,8 +14,7 @@ export type ListingListStatus = 'loading' | 'ready' | 'empty' | 'error';
 type LoadResult<T> = { page: number; result: PagedResult<T> } | { error: string };
 
 /**
- * A paged list of listings with loading, empty and error states, shared by the "My ..." pages and the
- * public profile sections. The action helpers keep one item busy at a time and report failures.
+ * A paged list of listings with loading, empty and error states (My products). The action helpers keep one item busy at a time and report failures.
  */
 @Directive()
 export abstract class ListingListBase<T extends { id: string }> implements OnInit {

@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import type { ListingFact } from '../../../core/listings/listing-format';
 
 /**
- * One product or requirement in a list. Put a status badge in `[listingBadge]`, extra content (owner
+ * One product in a list. Put a status badge in `[listingBadge]`, extra content (seller
  * line, match reasons) in `[listingExtra]` and buttons in `[listingActions]`. `showImage` reserves the
  * picture area, with a placeholder when there is no image. With `link`, the title becomes a link that
  * covers the whole card (links and buttons inside the slots stay clickable) and `opened` fires on click.

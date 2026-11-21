@@ -8,10 +8,9 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
-import { MyProfile, PublicProfile } from '../../core/profile/profile.models';
+import { MyProfile } from '../../core/profile/profile.models';
 import { storeTestSession, TEST_USER_ID } from '../../testing/session';
 import { EditProfilePage } from './edit-profile-page';
-import { PublicProfilePage } from './public-profile-page';
 
 const api = environment.apiBaseUrl;
 
@@ -140,72 +139,5 @@ describe('EditProfilePage', () => {
 
     expect(await page.confirmLeave()).toBe(false);
     expect(open).toHaveBeenCalled();
-  });
-});
-
-describe('PublicProfilePage', () => {
-  beforeEach(configure);
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
-
-  const publicProfile: PublicProfile = {
-    id: 'other-user',
-    fullName: 'Ravi Kumar',
-    companyName: 'Kumar Traders',
-    cityName: 'Pune',
-    stateName: 'Maharashtra',
-    roles: ['Buyer'],
-    about: 'We buy cotton yarn.',
-    isEmailVerified: true,
-    isGstinVerified: false,
-    memberSince: '2026-03-01T00:00:00Z',
-  };
-
-  function setup(userId: string) {
-    const fixture = TestBed.createComponent(PublicProfilePage);
-    fixture.componentRef.setInput('userId', userId);
-    fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, http: TestBed.inject(HttpTestingController) };
-  }
-
-  it('shows business details, a disabled Message button, and only the sections for held roles', () => {
-    const { fixture, el, http } = setup('other-user');
-    http.expectOne(`${api}/profile/other-user`).flush(publicProfile);
-    fixture.detectChanges();
-    http
-      .expectOne((r) => r.url === `${api}/profile/other-user/requirements`)
-      .flush({ items: [], page: 1, pageSize: 12, totalCount: 0 });
-    fixture.detectChanges();
-
-    expect(el.querySelector('h1')?.textContent).toContain('Ravi Kumar');
-    expect(el.textContent).toContain('Kumar Traders');
-    expect(el.textContent).toContain('Pune, Maharashtra');
-    const message = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Message'));
-    expect(message?.disabled).toBe(true);
-    expect(el.textContent).toContain('Coming soon');
-    expect(el.textContent).toContain('Requirements');
-    expect(el.textContent).not.toContain('Products');
-  });
-
-  it('shows a friendly not-found state', () => {
-    const { fixture, el, http } = setup('missing');
-    http.expectOne(`${api}/profile/missing`).flush({ title: 'Profile not found.' }, { status: 404, statusText: 'Not Found' });
-    fixture.detectChanges();
-
-    expect(el.querySelector('h1')?.textContent).toContain('Profile not found');
-    expect(el.querySelector('a[href="/"]')).not.toBeNull();
-  });
-
-  it('tells owners this is their public view instead of offering to message themselves', () => {
-    const { fixture, el, http } = setup(TEST_USER_ID);
-    http.expectOne(`${api}/profile/${TEST_USER_ID}`).flush({ ...publicProfile, id: TEST_USER_ID, roles: ['Seller'] });
-    fixture.detectChanges();
-    http
-      .expectOne((r) => r.url === `${api}/profile/${TEST_USER_ID}/products`)
-      .flush({ items: [], page: 1, pageSize: 12, totalCount: 0 });
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('This is how other businesses see your profile.');
-    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.includes('Message'))).toBe(false);
-    expect(el.textContent).toContain('Products');
   });
 });

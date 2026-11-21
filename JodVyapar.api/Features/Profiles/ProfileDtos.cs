@@ -57,21 +57,6 @@ public sealed record MyCompanyDto(
     bool IsMobileVerified,
     bool IsGstinVerified);
 
-/// <summary>
-/// What other signed-in users see. Deliberately has no email, mobile or GSTIN number.
-/// </summary>
-public sealed record PublicProfileDto(
-    Guid Id,
-    string FullName,
-    string CompanyName,
-    string CityName,
-    string StateName,
-    IReadOnlyList<string> Roles,
-    string? About,
-    bool IsEmailVerified,
-    bool IsGstinVerified,
-    DateTime MemberSince);
-
 /// <summary>Machine-readable "code" values added to ProblemDetails responses by the profile endpoints.</summary>
 public static class ProfileErrorCodes
 {

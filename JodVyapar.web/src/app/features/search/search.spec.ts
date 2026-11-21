@@ -10,9 +10,10 @@ import { UserRole } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category } from '../../core/reference/reference-data.service';
 import { activeFilterCount, filtersFromParams, filtersToParams, hasSearchInput } from '../../core/search/search-filters';
-import { EMPTY_FILTERS, ProductCard, RequirementCard, SearchResult } from '../../core/search/search.models';
+import { EMPTY_FILTERS, ProductCard, ProductDetail, SearchResult } from '../../core/search/search.models';
 import { matchBadgeText } from '../../shared/ui';
 import { storeTestSession } from '../../testing/session';
+import { ProductDetailPage } from './product-detail-page';
 import { ProductResultCard } from './result-cards';
 import { splitCategory } from './search-filters-form';
 import { SearchPage, priceChipLabel } from './search-page';
@@ -20,13 +21,11 @@ import { SearchPage, priceChipLabel } from './search-page';
 const api = environment.apiBaseUrl;
 
 const seller = {
-  userId: 'u2',
-  fullName: 'Meera Iyer',
-  companyName: 'Iyer Supplies',
   cityName: 'Mumbai',
   stateName: 'Maharashtra',
   isEmailVerified: true,
   isGstinVerified: true,
+  memberSince: '2026-03-01T00:00:00Z',
 };
 
 const productCard: ProductCard = {
@@ -43,30 +42,11 @@ const productCard: ProductCard = {
   imageUrl: null,
   seller,
   match: { score: 92, label: 'Best', reasons: [{ text: 'Same category', isPositive: true }] },
-  matchedFor: null,
   createdAt: '2026-11-01T00:00:00Z',
 };
 
-const requirementCard: RequirementCard = {
-  id: 'r1',
-  title: 'Need corrugated boxes',
-  parentCategoryName: 'Packaging',
-  categoryName: 'Corrugated Boxes',
-  budgetMin: 10,
-  budgetMax: 20,
-  quantity: 5000,
-  unitSymbol: 'pc',
-  neededBy: null,
-  cityName: 'Pune',
-  stateName: 'Maharashtra',
-  buyer: { ...seller, userId: 'u3', fullName: 'Asha Kulkarni' },
-  match: { score: 78, label: 'Good', reasons: [] },
-  matchedFor: null,
-  createdAt: '2026-11-01T00:00:00Z',
-};
-
-function result<T>(items: T[], extra: Partial<SearchResult<T>> = {}): SearchResult<T> {
-  return { items, page: 1, pageSize: 12, totalCount: items.length, source: 'search', hasOwnListings: true, for: null, ...extra };
+function result(items: ProductCard[], extra: Partial<SearchResult> = {}): SearchResult {
+  return { items, page: 1, pageSize: 12, totalCount: items.length, ...extra };
 }
 
 describe('search helpers', () => {
@@ -111,9 +91,9 @@ describe('search helpers', () => {
   });
 
   it('describes the price chip', () => {
-    expect(priceChipLabel('Price', 100, 500)).toBe('Price ₹100 – ₹500');
-    expect(priceChipLabel('Budget', 100, null)).toBe('Budget from ₹100');
-    expect(priceChipLabel('Price', null, 500)).toBe('Price up to ₹500');
+    expect(priceChipLabel(100, 500)).toBe('Price ₹100 – ₹500');
+    expect(priceChipLabel(100, null)).toBe('Price from ₹100');
+    expect(priceChipLabel(null, 500)).toBe('Price up to ₹500');
   });
 });
 
@@ -136,13 +116,13 @@ describe('SearchPage', () => {
     return { harness, http, el, settle, auth: TestBed.inject(AuthService) };
   }
 
-  const isSearch = (path: string) => (r: { url: string }) => r.url === `${api}/search/${path}`;
+  const isSearch = (r: { url: string }) => r.url === `${api}/search/products`;
 
   it('searches products in Buying mode with the filters from the URL', async () => {
     const { http, el, settle } = await setup(['Buyer'], '/search?q=yarn&stateId=s1&priceMax=200&sort=newest');
     TestBed.tick();
 
-    const request: TestRequest = http.expectOne(isSearch('products'));
+    const request: TestRequest = http.expectOne(isSearch);
     expect(request.request.params.get('q')).toBe('yarn');
     expect(request.request.params.get('stateId')).toBe('s1');
     expect(request.request.params.get('priceMax')).toBe('200');
@@ -151,48 +131,39 @@ describe('SearchPage', () => {
     request.flush(result([productCard]));
     await settle();
 
-    expect(el.querySelector('h1')?.textContent).toContain('Find products and sellers');
-    expect(el.querySelector('app-product-result-card')?.textContent).toContain('92% Best Match');
-    expect(el.querySelector('app-product-result-card a[href="/profile/u2"]')).not.toBeNull();
+    const card = el.querySelector('app-product-result-card');
+    expect(el.querySelector('h1')?.textContent).toContain('Find products');
+    expect(card?.textContent).toContain('92% Best Match');
+    expect(card?.textContent).toContain('Seller in Mumbai, Maharashtra');
+    expect(card?.textContent).toContain('Member since Mar 2026');
+    expect(card?.querySelector('a[href^="/profile"]')).toBeNull();
     expect(el.textContent).not.toContain('@');
   });
 
-  it('searches buyer requirements in Selling mode', async () => {
-    const { http, el, settle } = await setup(['Seller']);
+  it('shows an enabled "Request quote" on cards', async () => {
+    const { http, el, settle } = await setup(['Buyer'], '/search?q=yarn');
     TestBed.tick();
-
-    http.expectOne(isSearch('requirements')).flush(result([requirementCard], { source: 'yourListings' }));
+    http.expectOne(isSearch).flush(result([productCard]));
     await settle();
 
-    expect(el.querySelector('h1')?.textContent).toContain('Find buyer requirements');
-    expect(el.querySelector('#results-heading')?.textContent).toContain('Matches for you');
-    expect(el.querySelector('app-requirement-result-card')?.textContent).toContain('78% Good Match');
+    const quote = Array.from(el.querySelectorAll('app-product-result-card button')).find((b) => b.textContent?.includes('Request quote'));
+    expect(quote).toBeDefined();
+    expect((quote as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('follows the mode switch', async () => {
-    const { http, auth, settle } = await setup(['Buyer', 'Seller']);
-    TestBed.tick();
-    http.expectOne(isSearch('products')).flush(result([]));
-
-    auth.setMode('Seller');
-    await settle();
-    http.expectOne(isSearch('requirements')).flush(result([]));
-  });
-
-  it('asks a buyer with no requirements to post one', async () => {
+  it('asks what the buyer needs, without calling the API, when there is no text or filter', async () => {
     const { http, el, settle } = await setup(['Buyer']);
     TestBed.tick();
-    http.expectOne(isSearch('products')).flush(result([], { source: 'yourListings', hasOwnListings: false }));
     await settle();
 
-    expect(el.textContent).toContain('Post a requirement to see matches');
-    expect(el.querySelector('a[href="/requirements/new"]')).not.toBeNull();
+    http.expectNone(isSearch);
+    expect(el.textContent).toContain('Search for what you need');
   });
 
   it('offers to clear the search when nothing is found', async () => {
     const { http, el, settle } = await setup(['Buyer'], '/search?q=nothing');
     TestBed.tick();
-    http.expectOne(isSearch('products')).flush(result([]));
+    http.expectOne(isSearch).flush(result([]));
     await settle();
 
     expect(el.textContent).toContain('No results');
@@ -202,25 +173,25 @@ describe('SearchPage', () => {
   it('shows an error with Retry', async () => {
     const { http, el, settle } = await setup(['Buyer'], '/search?q=yarn');
     TestBed.tick();
-    http.expectOne(isSearch('products')).flush({}, { status: 500, statusText: 'Server Error' });
+    http.expectOne(isSearch).flush({}, { status: 500, statusText: 'Server Error' });
     await settle();
 
     const retry = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Retry'));
     expect(retry).toBeDefined();
     retry!.click();
     TestBed.tick();
-    http.expectOne(isSearch('products')).flush(result([productCard]));
+    http.expectOne(isSearch).flush(result([productCard]));
   });
 
   it('loads more results onto the list', async () => {
     const { http, el, settle } = await setup(['Buyer'], '/search?q=yarn');
     TestBed.tick();
-    http.expectOne(isSearch('products')).flush(result([productCard], { totalCount: 2 }));
+    http.expectOne(isSearch).flush(result([productCard], { totalCount: 2 }));
     await settle();
 
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Load more'))!.click();
     TestBed.tick();
-    const more = http.expectOne(isSearch('products'));
+    const more = http.expectOne(isSearch);
     expect(more.request.params.get('page')).toBe('2');
     more.flush(result([{ ...productCard, id: 'p2' }], { page: 2, totalCount: 2 }));
     await settle();
@@ -228,10 +199,6 @@ describe('SearchPage', () => {
     expect(el.querySelectorAll('app-product-result-card').length).toBe(2);
   });
 
-  it('explains that an Admin-only account needs a role', async () => {
-    const { el } = await setup(['Admin']);
-    expect(el.textContent).toContain('Search needs a Buyer or Seller role');
-  });
 });
 
 @Component({ template: '' })
@@ -250,7 +217,65 @@ describe('ProductResultCard', () => {
     await fixture.whenStable();
 
     const request = TestBed.inject(HttpTestingController).expectOne(`${api}/activity/match-opened`);
-    expect(request.request.body).toEqual({ targetType: 'Product', targetId: 'p1', score: 92 });
+    expect(request.request.body).toEqual({ productId: 'p1', score: 92 });
     expect(TestBed.inject(Router).url).toBe('/products/p1');
+  });
+});
+
+describe('ProductDetailPage', () => {
+  const detail: ProductDetail = {
+    product: {
+      id: 'p1',
+      title: 'Combed cotton yarn',
+      description: 'Ring-spun, on cones.',
+      parentCategoryName: 'Textiles',
+      categoryName: 'Yarn & Fibre',
+      priceMin: 180,
+      priceMax: 220,
+      unitSymbol: 'kg',
+      minOrderQty: 100,
+      stateName: 'Maharashtra',
+      cityName: 'Mumbai',
+      keywords: ['cotton'],
+      images: [],
+      createdAt: '2026-11-01T00:00:00Z',
+    },
+    seller,
+    isOwn: false,
+  };
+
+  function setup(body: ProductDetail) {
+    localStorage.clear();
+    storeTestSession(['Buyer', 'Seller']);
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(ProductDetailPage);
+    fixture.componentRef.setInput('id', 'p1');
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne(`${api}/products/p1/public`).flush(body);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const quote = () => Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Request quote'));
+    return { el, quote };
+  }
+
+  it('shows the seller only as a location with badges and member-since, with Request quote and Report', () => {
+    const { el, quote } = setup(detail);
+
+    expect(el.querySelector('h1')?.textContent).toContain('Combed cotton yarn');
+    expect(el.textContent).toContain('Seller in Mumbai, Maharashtra');
+    expect(el.textContent).toContain('Member since March 2026');
+    expect(el.textContent).toContain('GSTIN verified');
+    expect(el.querySelector('a[href^="/profile"]')).toBeNull();
+    expect(quote()?.disabled).toBe(false);
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.includes('Report'))).toBe(true);
+  });
+
+  it('hides Request quote on your own product and offers Edit instead', () => {
+    const { el, quote } = setup({ ...detail, isOwn: true });
+
+    expect(quote()).toBeUndefined();
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.includes('Report'))).toBe(false);
+    expect(el.textContent).toContain('This is your product, as buyers see it.');
+    expect(el.querySelector('a[href="/products/p1/edit"]')).not.toBeNull();
   });
 });

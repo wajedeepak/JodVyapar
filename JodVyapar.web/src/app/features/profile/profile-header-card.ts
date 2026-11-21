@@ -5,10 +5,7 @@ import { MatIcon } from '@angular/material/icon';
 import { UserRole } from '../../core/auth/auth.models';
 import { Avatar, Badge, RoleBadges } from '../../shared/ui';
 
-/**
- * Identity card at the top of My Profile and Public Profile: avatar, name, company, location,
- * role and verification badges, member-since. Actions go in the slot (`<div profileActions>`).
- */
+/** Identity card at the top of My Profile: avatar, name, company, location, role and verification badges, member-since. */
 @Component({
   selector: 'app-profile-header-card',
   imports: [DatePipe, MatIcon, Avatar, Badge, RoleBadges],
@@ -39,7 +36,6 @@ import { Avatar, Badge, RoleBadges } from '../../shared/ui';
         }
       </div>
     </div>
-    <div class="actions"><ng-content select="[profileActions]" /></div>
   `,
   styleUrl: './profile-header-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

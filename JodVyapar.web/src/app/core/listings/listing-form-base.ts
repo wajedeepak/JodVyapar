@@ -14,7 +14,7 @@ import { applyServerErrors, errorMessage } from '../forms/form-errors';
 export type ListingFormStatus = 'loading' | 'ready' | 'not-found' | 'error';
 
 /**
- * What the Product and Requirement forms share: add or edit by route `id`, page states, the
+ * The listing form's plumbing: add or edit by route `id`, page states, the
  * "More details" panel, showing validation errors, and the unsaved-changes warning.
  */
 @Directive({

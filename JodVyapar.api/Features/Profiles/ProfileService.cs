@@ -1,4 +1,3 @@
-using JodVyapar.Api.Common.Activity;
 using JodVyapar.Api.Features.Identity;
 using JodVyapar.Api.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
@@ -17,12 +16,11 @@ public enum AddRoleStatus
 /// <summary>Response is set for Added and AlreadyHeld (a fresh token either way).</summary>
 public sealed record AddRoleResult(AddRoleStatus Status, AuthResponse? Response = null);
 
-/// <summary>The signed-in user's own profile, the public view of other users, and self-service roles.</summary>
+/// <summary>The signed-in user's own profile and self-service roles. There are no public profiles.</summary>
 public sealed class ProfileService(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
     AuthService authService,
-    IActivityLogger activityLogger,
     ILogger<ProfileService> logger)
 {
     public async Task<MyProfileDto?> GetMyProfileAsync(Guid userId, CancellationToken cancellationToken)
@@ -150,58 +148,6 @@ public sealed class ProfileService(
         logger.LogInformation("User {UserId} added the {Role} role", userId, role);
         return new AddRoleResult(AddRoleStatus.Added, await authService.CreateAuthResponseAsync(user, cancellationToken));
     }
-
-    /// <summary>
-    /// The public view of a user, or null if they don't exist, are disabled (soft-deleted), haven't
-    /// verified their email, or have no company profile. Logs ProfileViewed when the viewer isn't the owner.
-    /// </summary>
-    public async Task<PublicProfileDto?> GetPublicProfileAsync(Guid viewerUserId, Guid userId, CancellationToken cancellationToken)
-    {
-        var profile = await db.Users
-            .AsNoTracking()
-            .Where(u => u.Id == userId && !u.IsDeleted && u.EmailConfirmed && u.CompanyProfile != null)
-            .Select(u => new
-            {
-                u.Id,
-                u.FullName,
-                u.CompanyProfile!.CompanyName,
-                CityName = u.CompanyProfile.City.Name,
-                StateName = u.CompanyProfile.State.Name,
-                u.CompanyProfile.About,
-                u.CompanyProfile.IsGstinVerified,
-                u.CreatedAt,
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (profile is null)
-        {
-            return null;
-        }
-
-        // Only marketplace roles are public; an Admin role is never advertised.
-        var roles = (await GetRolesAsync(userId, cancellationToken)).Where(r => r != AppRoles.Admin).ToList();
-
-        if (viewerUserId != userId)
-        {
-            await activityLogger.LogAsync(ActivityEventTypes.ProfileViewed, viewerUserId, ActivityTargetTypes.User, userId, cancellationToken);
-        }
-
-        return new PublicProfileDto(
-            profile.Id,
-            profile.FullName,
-            profile.CompanyName,
-            profile.CityName,
-            profile.StateName,
-            roles,
-            profile.About,
-            IsEmailVerified: true,
-            profile.IsGstinVerified,
-            profile.CreatedAt);
-    }
-
-    /// <summary>Whether the user's public profile and listings can be shown (same rule as <see cref="GetPublicProfileAsync"/>).</summary>
-    public Task<bool> IsPublicAsync(Guid userId, CancellationToken cancellationToken) =>
-        db.Users.AnyAsync(u => u.Id == userId && !u.IsDeleted && u.EmailConfirmed && u.CompanyProfile != null, cancellationToken);
 
     private async Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken cancellationToken)
     {

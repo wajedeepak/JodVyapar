@@ -7,11 +7,11 @@ using JodVyapar.Api.Common.RateLimiting;
 using JodVyapar.Api.Common.Storage;
 using JodVyapar.Api.Common.Validation;
 using JodVyapar.Api.Features.Catalog;
+using JodVyapar.Api.Features.Deals;
 using JodVyapar.Api.Features.Identity;
 using JodVyapar.Api.Features.Matching;
 using JodVyapar.Api.Features.Profiles;
 using JodVyapar.Api.Features.Reference;
-using JodVyapar.Api.Features.Requirements;
 using JodVyapar.Api.Infrastructure.Data;
 using JodVyapar.Api.Infrastructure.Seed;
 using Microsoft.EntityFrameworkCore;
@@ -53,10 +53,8 @@ builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 builder.Services.AddScoped<ListingReferenceChecker>();
 builder.Services.AddScoped<ProductService>();
-builder.Services.AddScoped<RequirementService>();
-builder.Services.AddScoped<RequirementExpiryService>();
-builder.Services.AddHostedService<RequirementExpiryJob>();
 builder.Services.AddMatchingFeature(builder.Configuration);
+builder.Services.AddDealsFeature(builder.Configuration);
 
 // Uploaded files. To move to Azure Blob, register a different IFileStorage here (see IFileStorage).
 builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection(FileStorageOptions.SectionName));

@@ -1,8 +1,6 @@
-import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { authGuard, roleGuard, unsavedChangesGuard } from './core/auth/auth.guards';
-import { AuthService } from './core/auth/auth.service';
 import type { ComingSoonData } from './features/placeholders/coming-soon-page';
 
 /** Route data for the shared "Coming soon" placeholder page. */
@@ -36,19 +34,22 @@ export const routes: Routes = [
         loadChildren: () => import('./features/home/home.routes').then((m) => m.HOME_ROUTES),
       },
       {
-        // Follows the active mode; the API checks the held role (Buyer for products, Seller for requirements).
+        // Buyer product search. Guarded by the held Buyer role (never the mode); sellers have no search.
         path: 'search',
+        canActivate: [roleGuard('Buyer')],
         title: 'Search | JodVyapar',
         loadComponent: () => import('./features/search/search-page').then((m) => m.SearchPage),
       },
       {
-        path: 'messages',
-        title: 'Messages | JodVyapar',
-        ...comingSoon({
-          icon: 'chat_bubble_outline',
-          heading: 'No messages yet',
-          message: 'When you contact a buyer or seller, your conversations will appear here. Messaging is coming soon.',
-        }),
+        // Members only (the API returns 404 to anyone else); no role guard, a deal can be bought or sold.
+        path: 'deals',
+        title: 'Deals | JodVyapar',
+        loadComponent: () => import('./features/deals/deals-page').then((m) => m.DealsPage),
+      },
+      {
+        path: 'deals/:id',
+        title: 'Deal | JodVyapar',
+        loadComponent: () => import('./features/deals/deal-page').then((m) => m.DealPage),
       },
       {
         path: 'profile',
@@ -69,13 +70,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/catalog/product-form-page').then((m) => m.ProductFormPage),
       },
       {
-        path: 'my/products/:id/matches',
-        canActivate: [roleGuard('Seller')],
-        title: 'Matches for your product | JodVyapar',
-        data: { kind: 'product' },
-        loadComponent: () => import('./features/search/listing-matches-page').then((m) => m.ListingMatchesPage),
-      },
-      {
         path: 'products/:id/edit',
         canActivate: [roleGuard('Seller')],
         canDeactivate: [unsavedChangesGuard],
@@ -83,56 +77,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/catalog/product-form-page').then((m) => m.ProductFormPage),
       },
       {
-        // Public product page, opened from search results (any signed-in user; the page sets its own title).
+        // Product page opened from search results (any signed-in user, so sellers can preview their own;
+        // the seller is anonymous). The page sets its own title.
         path: 'products/:id',
         title: 'Product | JodVyapar',
         loadComponent: () => import('./features/search/product-detail-page').then((m) => m.ProductDetailPage),
-      },
-      {
-        path: 'my/requirements',
-        canActivate: [roleGuard('Buyer')],
-        title: 'My requirements | JodVyapar',
-        loadComponent: () => import('./features/requirements/my-requirements-page').then((m) => m.MyRequirementsPage),
-      },
-      {
-        path: 'requirements/new',
-        canActivate: [roleGuard('Buyer')],
-        canDeactivate: [unsavedChangesGuard],
-        title: 'Post a requirement | JodVyapar',
-        loadComponent: () => import('./features/requirements/requirement-form-page').then((m) => m.RequirementFormPage),
-      },
-      {
-        path: 'my/requirements/:id/matches',
-        canActivate: [roleGuard('Buyer')],
-        title: 'Matches for your requirement | JodVyapar',
-        data: { kind: 'requirement' },
-        loadComponent: () => import('./features/search/listing-matches-page').then((m) => m.ListingMatchesPage),
-      },
-      {
-        path: 'requirements/:id/edit',
-        canActivate: [roleGuard('Buyer')],
-        canDeactivate: [unsavedChangesGuard],
-        title: 'Edit requirement | JodVyapar',
-        loadComponent: () => import('./features/requirements/requirement-form-page').then((m) => m.RequirementFormPage),
-      },
-      {
-        // Old "Browse buyer requirements" link: Search in Selling mode (Seller role only).
-        path: 'requirements',
-        pathMatch: 'full',
-        redirectTo: () => {
-          const auth = inject(AuthService);
-          if (!auth.hasRole('Seller')) {
-            return '/forbidden';
-          }
-          auth.setMode('Seller');
-          return '/search';
-        },
-      },
-      {
-        // Public requirement page, opened from search results (any signed-in user).
-        path: 'requirements/:id',
-        title: 'Requirement | JodVyapar',
-        loadComponent: () => import('./features/search/requirement-detail-page').then((m) => m.RequirementDetailPage),
       },
       {
         path: 'admin',

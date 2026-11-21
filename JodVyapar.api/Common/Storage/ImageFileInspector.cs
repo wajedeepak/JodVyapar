@@ -4,12 +4,13 @@ namespace JodVyapar.Api.Common.Storage;
 public sealed record ImageFormat(string Extension, string ContentType);
 
 /// <summary>
-/// Checks an uploaded image: jpg/png/webp only, max 2 MB, and the file name, declared content type
+/// Checks an uploaded image: jpg/png/webp only, max 5 MB, and the file name, declared content type
 /// and the file's actual first bytes must all agree.
 /// </summary>
 public static class ImageFileInspector
 {
-    public const long MaxBytes = 2 * 1024 * 1024;
+    public const int MaxMegabytes = 5;
+    public const long MaxBytes = MaxMegabytes * 1024L * 1024;
 
     private const string WrongType = "Please upload a JPG, PNG or WebP image.";
 
@@ -35,7 +36,7 @@ public static class ImageFileInspector
 
         if (file.Length > MaxBytes)
         {
-            return (null, "Each image must be 2 MB or smaller.");
+            return (null, $"Each image must be {MaxMegabytes} MB or smaller.");
         }
 
         if (!ByExtension.TryGetValue(Path.GetExtension(file.FileName), out var format)

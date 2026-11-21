@@ -1,15 +1,5 @@
 namespace JodVyapar.Api.Features.Matching.Engine;
 
-/// <summary>Which side of the market a <see cref="MatchQuery"/> speaks for. The candidates are always the other side.</summary>
-public enum MatchSide
-{
-    /// <summary>A requirement, or a buyer searching products. Candidates are products.</summary>
-    Buyer,
-
-    /// <summary>A product, or a seller searching requirements. Candidates are requirements.</summary>
-    Seller,
-}
-
 public enum MatchLabel
 {
     None,
@@ -17,22 +7,16 @@ public enum MatchLabel
     Best,
 }
 
-public enum ListingType
-{
-    Product,
-    Requirement,
-}
-
 /// <summary>A price or budget range. <see cref="Max"/> null means "no upper limit" (a budget of "at least X").</summary>
 public readonly record struct PriceRange(decimal Min, decimal? Max);
 
 /// <summary>
-/// The fields every rule looks at, shared by both sides so the same engine works in both directions.
+/// The fields every rule looks at, shared by the buyer's search and the products it is scored against.
 /// Anything left null (or empty) means "not specified", and the rules that need it are not applicable.
 /// </summary>
 public abstract record MatchSubject
 {
-    /// <summary>The subcategory. Null when only a parent category is known (free search).</summary>
+    /// <summary>The subcategory. Null when only a parent category is known (a parent category filter).</summary>
     public Guid? CategoryId { get; init; }
 
     public Guid? ParentCategoryId { get; init; }
@@ -43,32 +27,19 @@ public abstract record MatchSubject
     public Guid? StateId { get; init; }
     public Guid? CityId { get; init; }
 
-    /// <summary>Seller: price range. Buyer: budget range.</summary>
+    /// <summary>Search: the buyer's budget range. Product: its price range.</summary>
     public PriceRange? Price { get; init; }
-
-    /// <summary>Seller: minimum order quantity. Buyer: quantity needed. Measured in <see cref="UnitId"/>.</summary>
-    public decimal? Quantity { get; init; }
-
-    /// <summary>The unit of <see cref="Quantity"/> and of the price (price per unit).</summary>
-    public Guid? UnitId { get; init; }
 }
 
-/// <summary>What we are finding matches for: a stored listing, or the inputs of a free search.</summary>
-public sealed record MatchQuery : MatchSubject
-{
-    public MatchSide Side { get; init; }
+/// <summary>A buyer's product search: the typed text and filters.</summary>
+public sealed record MatchQuery : MatchSubject;
 
-    /// <summary>Typed search text rather than a stored listing: description words and word prefixes count as keyword hits.</summary>
-    public bool IsFreeSearch { get; init; }
-}
-
-/// <summary>One listing that might match a query.</summary>
+/// <summary>One product that might match a buyer's search.</summary>
 public sealed record MatchCandidate : MatchSubject
 {
-    public ListingType ListingType { get; init; }
-    public Guid ListingId { get; init; }
+    public Guid ProductId { get; init; }
 
-    /// <summary>Description words, used by free search only.</summary>
+    /// <summary>Description words; a search word found here counts as a keyword hit.</summary>
     public IReadOnlySet<string> DescriptionTerms { get; init; } = MatchTerms.None;
 
     /// <summary>For "newest" ordering and to break ties.</summary>

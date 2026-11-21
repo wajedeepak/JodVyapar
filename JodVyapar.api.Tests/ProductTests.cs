@@ -98,12 +98,11 @@ public sealed class ProductTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task BothRoles_CanCreateProductsAndRequirements()
+    public async Task BothRoles_CanCreateProducts()
     {
         var user = await RegisterAsync("Buyer", "Seller");
 
         await CreateProductAsync(_client, user.AccessToken);
-        await CreateRequirementAsync(_client, user.AccessToken);
     }
 
     // Ownership
@@ -284,14 +283,19 @@ public sealed class ProductTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Upload_RejectsOver2Mb()
+    public async Task Upload_AcceptsUpTo5Mb_AndRejectsLarger()
     {
         var seller = await RegisterAsync("Seller");
         var product = await CreateProductAsync(_client, seller.AccessToken);
-        var bytes = new byte[(2 * 1024 * 1024) + 1];
-        Png.CopyTo(bytes, 0);
+        var largest = new byte[5 * 1024 * 1024];
+        var tooLarge = new byte[(5 * 1024 * 1024) + 1];
+        Png.CopyTo(largest, 0);
+        Png.CopyTo(tooLarge, 0);
 
-        await AssertFieldErrorAsync(await UploadAsync(_client, seller.AccessToken, product.Id, bytes), "file");
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(_client, seller.AccessToken, product.Id, largest)).StatusCode);
+        var rejected = await UploadAsync(_client, seller.AccessToken, product.Id, tooLarge);
+        await AssertFieldErrorAsync(rejected, "file");
+        Assert.Contains("5 MB or smaller", await rejected.Content.ReadAsStringAsync());
     }
 
     [Fact]

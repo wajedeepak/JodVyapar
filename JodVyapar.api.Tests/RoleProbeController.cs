@@ -6,8 +6,7 @@ namespace JodVyapar.Api.Tests;
 
 /// <summary>
 /// Test-only endpoints (added to the test host by <see cref="ApiFactory"/>, never shipped) that use
-/// the real role policies, so tests can prove the API enforces held roles. The real Buyer/Seller-only
-/// endpoints arrive with Catalog and Requirements.
+/// the real role policies, so tests can prove the API enforces held roles, apart from any feature.
 /// </summary>
 [ApiController]
 [Route("api/v1/test-probe")]

@@ -21,6 +21,11 @@ export function notBelow(siblingName: string): ValidatorFn {
   };
 }
 
+/** A form's text amount as a number for the API, or null when blank. */
+export function toAmount(value: string): number | null {
+  return value.trim() ? Number(value) : null;
+}
+
 /** Today in the viewer's time zone as yyyy-MM-dd (the format of a date input). */
 export function todayIso(now = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -28,18 +33,7 @@ export function todayIso(now = new Date()): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/**
- * The date can't be in the past, unless it is the date already saved (so an older listing can still
- * be edited). Error key: `pastDate`.
- */
-export function notPastDate(savedDate: () => string): ValidatorFn {
-  return (control: AbstractControl<string>) => {
-    const value = control.value;
-    return value && value !== savedDate() && value < todayIso() ? { pastDate: true } : null;
-  };
-}
-
-/** A form's text amount as a number for the API, or null when blank. */
-export function toAmount(value: string): number | null {
-  return value.trim() ? Number(value) : null;
+/** Blank is fine; otherwise the date (yyyy-MM-dd) can't be before today. Error key: `pastDate`. */
+export function notPastDate(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value && control.value < todayIso() ? { pastDate: true } : null;
 }

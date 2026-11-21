@@ -1,24 +1,22 @@
-import { PublicProduct, PublicRequirement } from '../listings/listing.models';
+import { PublicProduct } from '../listings/listing.models';
 
 export const SEARCH_PAGE_SIZE = 12;
 export const SEARCH_QUERY_MAX_LENGTH = 100;
 
 export type MatchLabel = 'Best' | 'Good' | 'None';
 
-/** "search" (typed text or filters), "yourListings" (matches for the user's own listings) or "listing" (one listing). */
-export type ResultSource = 'search' | 'yourListings' | 'listing';
-
 export type SearchSort = 'best' | 'newest';
 
-/** Public summary of a listing's owner. Never has email, mobile or GSTIN number. */
-export interface OwnerSummary {
-  userId: string;
-  fullName: string;
-  companyName: string;
+/**
+ * How buyers see the seller of a product until a deal is finalized: location, verification and
+ * member-since only. Never a user id, name, company, email, mobile or GSTIN number.
+ */
+export interface SellerSummary {
   cityName: string;
   stateName: string;
   isEmailVerified: boolean;
   isGstinVerified: boolean;
+  memberSince: string;
 }
 
 export interface MatchReason {
@@ -34,12 +32,6 @@ export interface MatchInfo {
   reasons: MatchReason[];
 }
 
-/** One of the user's own listings, by id and title. */
-export interface ListingRef {
-  id: string;
-  title: string;
-}
-
 export interface ProductCard {
   id: string;
   title: string;
@@ -52,60 +44,24 @@ export interface ProductCard {
   cityName: string;
   stateName: string;
   imageUrl: string | null;
-  seller: OwnerSummary;
+  seller: SellerSummary;
   match: MatchInfo;
-  /** For "matches for you": which of the user's requirements this product matched. */
-  matchedFor: ListingRef | null;
   createdAt: string;
 }
 
-export interface RequirementCard {
-  id: string;
-  title: string;
-  parentCategoryName: string;
-  categoryName: string;
-  budgetMin: number | null;
-  budgetMax: number | null;
-  quantity: number;
-  unitSymbol: string;
-  /** yyyy-MM-dd */
-  neededBy: string | null;
-  cityName: string;
-  stateName: string;
-  buyer: OwnerSummary;
-  match: MatchInfo;
-  /** For "matches for you": which of the user's products this requirement matched. */
-  matchedFor: ListingRef | null;
-  createdAt: string;
-}
-
-export interface SearchResult<T> {
-  items: T[];
+/** One page of scored products. An empty search (no text, no filters) has no items. */
+export interface SearchResult {
+  items: ProductCard[];
   page: number;
   pageSize: number;
   totalCount: number;
-  source: ResultSource;
-  /** False when source is yourListings and the user has no Active listings to match from. */
-  hasOwnListings: boolean;
-  /** For source "listing": the listing the matches are for. */
-  for: ListingRef | null;
 }
 
-export interface TopMatches {
-  as: 'Buyer' | 'Seller';
-  hasOwnListings: boolean;
-  products: ProductCard[];
-  requirements: RequirementCard[];
-}
-
+/** GET /products/{id}/public. `isOwn` is true on the viewer's own product (no "Request quote"). */
 export interface ProductDetail {
   product: PublicProduct;
-  seller: OwnerSummary;
-}
-
-export interface RequirementDetail {
-  requirement: PublicRequirement;
-  buyer: OwnerSummary;
+  seller: SellerSummary;
+  isOwn: boolean;
 }
 
 /** The search inputs, as kept in the URL query string. Empty values are left out. */

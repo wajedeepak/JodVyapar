@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { STATUS_BADGES } from '../../../core/listings/listing-format';
 import { Badge } from '../badge/badge';
 
-/** A listing's status as a coloured badge: Active, Paused, Fulfilled or Expired. */
+/** A product's status as a coloured badge: Active or Paused. */
 @Component({
   selector: 'app-status-badge',
   imports: [Badge],

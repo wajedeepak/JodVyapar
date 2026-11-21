@@ -1,5 +1,5 @@
 <div class="page">
-  <app-page-header title="My profile" subtitle="Your account and how other businesses see you.">
+  <app-page-header title="My profile" subtitle="Your account, company details and roles.">
     @if (status() === 'ready') {
       <div pageHeaderActions>
         <a mat-flat-button routerLink="/profile/edit">
@@ -30,7 +30,7 @@
     @case ('error') {
       <app-alert-banner type="error" title="Couldn't load your profile">
         <p>{{ loadError() }}</p>
-        <button mat-button type="button" class="banner-action" (click)="load()">Retry</button>
+        <button mat-button type="button" class="jv-banner-action" (click)="load()">Retry</button>
       </app-alert-banner>
     }
 
@@ -46,20 +46,12 @@
           [isGstinVerified]="p.company?.isGstinVerified ?? false"
         >
           <h2 profileTitle class="name">{{ p.fullName }}</h2>
-          @if (p.company && p.isEmailVerified) {
-            <div profileActions>
-              <a mat-stroked-button [routerLink]="['/profile', p.id]">
-                <mat-icon aria-hidden="true">visibility</mat-icon>
-                View public profile
-              </a>
-            </div>
-          }
         </app-profile-header-card>
 
         @if (!p.company) {
           <app-alert-banner type="warning" title="Add your company details">
-            <p>Other businesses can't see your profile yet, and you need company details to buy or sell.</p>
-            <a mat-button class="banner-action" routerLink="/profile/edit">Add company details</a>
+            <p>You need company details to buy or sell.</p>
+            <a mat-button class="jv-banner-action" routerLink="/profile/edit">Add company details</a>
           </app-alert-banner>
         }
 
@@ -123,23 +115,13 @@
             </dl>
           </app-profile-section>
 
-          @switch (auth.activeMode()) {
-            @case ('Seller') {
-              <app-profile-section title="My listings">
-                <a mat-stroked-button routerLink="/my/products">
-                  <mat-icon aria-hidden="true">inventory_2</mat-icon>
-                  My products
-                </a>
-              </app-profile-section>
-            }
-            @case ('Buyer') {
-              <app-profile-section title="My listings">
-                <a mat-stroked-button routerLink="/my/requirements">
-                  <mat-icon aria-hidden="true">assignment_turned_in</mat-icon>
-                  My requirements
-                </a>
-              </app-profile-section>
-            }
+          @if (auth.activeMode() === 'Seller') {
+            <app-profile-section title="My listings">
+              <a mat-stroked-button routerLink="/my/products">
+                <mat-icon aria-hidden="true">inventory_2</mat-icon>
+                My products
+              </a>
+            </app-profile-section>
           }
 
           <app-profile-section title="Roles">
@@ -149,9 +131,9 @@
                 @if (auth.canSwitchMode()) {
                   You buy and sell on JodVyapar. Choose which tools to show on this device.
                 } @else if (roleActions.missingRole() === 'Seller') {
-                  You buy on JodVyapar. Add the Seller role to list products too.
+                  You buy on JodVyapar. Add the Seller role to list your products too.
                 } @else if (roleActions.missingRole() === 'Buyer') {
-                  You sell on JodVyapar. Add the Buyer role to post requirements too.
+                  You sell on JodVyapar. Add the Buyer role to find products and request quotes too.
                 } @else {
                   Add your company details, then you can add the Buyer or Seller role.
                 }

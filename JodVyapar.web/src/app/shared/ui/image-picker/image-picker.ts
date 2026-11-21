@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, in
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 
-import { MAX_IMAGE_BYTES } from '../../../core/listings/listing.models';
+import { MAX_IMAGE_BYTES, MAX_IMAGE_MB } from '../../../core/listings/listing.models';
 
 /** An image in the picker: already saved (`id`) or newly chosen and not uploaded yet (`file`). */
 export interface PickerImage {
@@ -31,7 +31,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     >
       <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>
       <button mat-stroked-button type="button" [disabled]="isFull()" (click)="openFilePicker()">Choose images</button>
-      <p class="hint">Or drag them here. JPG, PNG or WebP, up to 2 MB each, {{ max() }} at most.</p>
+      <p class="hint">Or drag them here. JPG, PNG or WebP, up to {{ maxMb }} MB each, {{ max() }} at most.</p>
       <input #fileInput type="file" hidden multiple [attr.accept]="accept" (change)="onFilesChosen($event)" />
     </div>
 
@@ -60,6 +60,7 @@ export class ImagePicker implements OnDestroy {
   readonly max = input(3);
 
   protected readonly accept = ALLOWED_TYPES.join(',');
+  protected readonly maxMb = MAX_IMAGE_MB;
   protected readonly dragging = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly isFull = computed(() => this.images().length >= this.max());
@@ -124,7 +125,7 @@ export class ImagePicker implements OnDestroy {
     if (!ALLOWED_TYPES.includes(file.type)) {
       return 'Please choose JPG, PNG or WebP images.';
     }
-    return file.size > MAX_IMAGE_BYTES ? 'Each image must be 2 MB or smaller.' : null;
+    return file.size > MAX_IMAGE_BYTES ? `Each image must be ${MAX_IMAGE_MB} MB or smaller.` : null;
   }
 
   private releasePreview(image: PickerImage): void {

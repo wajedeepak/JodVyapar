@@ -22,7 +22,7 @@ public class City : AuditableEntity
     public required string Name { get; set; }
 }
 
-/// <summary>Unit of measure for prices and quantities. Rows are seeded by Database/04_ProductsAndRequirements.sql.</summary>
+/// <summary>Unit of measure for prices and quantities. Rows are seeded by Database/04_Products.sql.</summary>
 public class Unit : AuditableEntity
 {
     public required string Name { get; set; }

@@ -1,5 +1,26 @@
 @use 'breakpoints' as bp;
 
+// Buying mode: the search bar comes first. Stacks on phones, one row from sm up.
+.search-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-3);
+
+  @include bp.up(sm) {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.search-field {
+  flex: 1;
+  width: 100%;
+}
+
+.search-button {
+  flex: none;
+}
+
 .cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

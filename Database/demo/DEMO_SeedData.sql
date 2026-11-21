@@ -1,11 +1,11 @@
 /*
     JodVyapar - DEMO_SeedData.sql
-    Demo users, products and requirements for trying search and matching, locally or for a client demo.
+    Demo users and products for trying buyer search and matching, locally or for a client demo.
 
     !! DEMO DATA. Remove it with DEMO_RemoveData.sql before the site goes public. !!
     Not a numbered script: the normal run order and the API tests never run it.
 
-    - Run after 01 to 05, in SQLCMD mode, with two variables (see Database/README.md, "Demo data"):
+    - Run after 01 to 06, in SQLCMD mode, with two variables (see Database/README.md, "Demo data"):
         ConfirmDatabase   the name of the database you mean to seed (the script stops if it differs)
         DemoPasswordHash  the hash of the demo password, from:  .\Database\demo\New-DemoPasswordHash.ps1
       No password is stored in this file. Every demo user signs in with the password you hashed.
@@ -19,18 +19,26 @@
         dev.both@example.com     Buyer + Seller Bengaluru, Karnataka
         dev.unverified@example.com  Seller, email NOT verified (cannot sign in; its product never shows)
       Sign in with the password. Email-code sign-in and password reset can't work (the inboxes don't exist).
-    - What to look for:
-        * Exact matches (e.g. "Need combed cotton yarn 40s" <-> "Combed cotton yarn 40s").
-        * Near matches: related subcategory, other city/state, partial price overlap, below MOQ.
-        * Price/quantity "not applicable": a budget-less requirement, a turmeric product priced per tonne.
-        * Never shown: a paused product, an expired requirement, the unverified seller's product, and
-          dev.both's own listings in dev.both's results.
-        * No match at all: "Industrial pumps 5HP" (no seller lists pumps).
+    - What to look for (sign in as a buyer and search):
+        * Strong matches: "combed cotton yarn" with Category Yarn & Fibre and a 170-210 price range.
+        * Near matches: a related subcategory, another city or state, a partly overlapping price range.
+        * "turmeric": the powder (per kg) and the fingers (per tonne) both show; price ranges differ a lot.
+        * Never shown: the paused product, the unverified seller's product, and dev.both's own
+          vitrified tiles when dev.both searches "tiles".
+        * No match at all: "pumps" (no seller lists pumps).
+        * Sellers (dev.seller1-3) have no Search tab; they see Home, Deals and Profile.
 */
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;
+
+-- Without SQLCMD mode, $(...) placeholders arrive unchanged. ('$' + '(' is split so sqlcmd doesn't read it as a variable.)
+IF LEFT(N'$(ConfirmDatabase)', 2) = N'$' + N'('
+BEGIN
+    RAISERROR(N'Stopped: SQLCMD mode is off, so the script variables were not filled in. In SSMS turn on Query > SQLCMD Mode and add the :setvar lines (see Database/README.md, "Demo data"). Nothing was changed.', 16, 1);
+    RETURN;
+END;
 
 IF DB_NAME() <> N'$(ConfirmDatabase)'
 BEGIN
@@ -119,7 +127,7 @@ INSERT @Products VALUES
     ('de500000-0000-4000-8001-000000000017', 4, N'LED bulbs 9W', N'B22 base, 2 year warranty, BIS certified.', 'lighting', 45, 60, N'Piece', 500, 'PB', N'Ludhiana', N'led,bulb', 'Active', 90),
     ('de500000-0000-4000-8001-000000000018', 6, N'Solar panels 540W mono', N'Mono PERC half-cut 540W panels, 25 year warranty.', 'solar-power', 13000, 15000, N'Piece', 10, 'KA', N'Bengaluru', N'solar,panel,mono', 'Active', 100),
     ('de500000-0000-4000-8001-000000000019', 5, N'Cold-pressed groundnut oil', N'Wood-pressed groundnut oil in 15 L tins.', 'edible-oils', 220, 260, N'Litre', 100, 'TN', N'Coimbatore', N'groundnut,oil,cold pressed', 'Active', 110),
-    -- Priced per tonne: against a requirement in kg, price and quantity are "not applicable".
+    -- Priced per tonne, next to the per-kg turmeric powder.
     ('de500000-0000-4000-8001-000000000020', 3, N'Turmeric fingers (Sangli)', N'Polished turmeric fingers, sold by the tonne.', 'spices', 115000, 130000, N'Tonne', 2, 'MH', N'Mumbai', N'turmeric,haldi', 'Active', 120),
     -- Never shown: the seller has not verified their email.
     ('de500000-0000-4000-8001-000000000021', 7, N'Cotton yarn 30s', N'Carded cotton yarn 30s.', 'yarn-fibre', 170, 200, N'Kilogram', 100, 'MH', N'Pune', N'cotton,yarn', 'Active', 1),
@@ -139,70 +147,18 @@ JOIN dbo.Cities ci ON ci.StateId = s.Id AND ci.Name = p.CityName
 WHERE EXISTS (SELECT 1 FROM dbo.Users x WHERE x.Id = u.Id)
   AND NOT EXISTS (SELECT 1 FROM dbo.Products x WHERE x.Id = p.Id);
 
-/* ===================== Requirements ===================== */
-
--- Buyer numbers: 1 = buyer1 (Pune), 2 = buyer2 (Surat), 6 = both (Bengaluru).
-DECLARE @Requirements TABLE (
-    Id uniqueidentifier, Buyer int, Title nvarchar(120), Description nvarchar(2000), Slug varchar(120),
-    BudgetMin decimal(12,2), BudgetMax decimal(12,2), Quantity decimal(12,2), UnitName nvarchar(50),
-    StateCode varchar(2), CityName nvarchar(100), Keywords nvarchar(500), NeededInDays int, ExpiresInDays int, AgeHours int);
-
-INSERT @Requirements VALUES
-    ('de500000-0000-4000-8002-000000000001', 1, N'Need combed cotton yarn 40s', N'Monthly requirement for our knitting unit.', 'yarn-fibre', 170, 210, 2000, N'Kilogram', 'MH', N'Pune', N'cotton,yarn,combed', 30, 60, 1),
-    ('de500000-0000-4000-8002-000000000002', 2, N'Polyester yarn for weaving', N'Looking for a regular supplier of polyester yarn.', 'yarn-fibre', 110, 140, 3000, N'Kilogram', 'GJ', N'Surat', N'polyester,yarn', 45, 60, 4),
-    ('de500000-0000-4000-8002-000000000003', 1, N'Cotton poplin for shirting', N'White and light blue poplin, 58 inch.', 'fabrics', 55, 80, 5000, N'Metre', 'MH', N'Pune', N'cotton,poplin', 20, 60, 7),
-    ('de500000-0000-4000-8002-000000000004', 2, N'Cotton shirts for corporate uniforms', N'300 formal shirts with embroidered logo.', 'garments-apparel', 300, 450, 300, N'Piece', 'GJ', N'Surat', N'shirt,cotton,uniform', 25, 60, 10),
-    ('de500000-0000-4000-8002-000000000005', 2, N'Plain T-shirts for printing', N'Round neck, 180 GSM, assorted sizes.', 'garments-apparel', 100, 150, 1000, N'Piece', 'GJ', N'Surat', N'tshirt,cotton', 15, 60, 14),
-    ('de500000-0000-4000-8002-000000000006', 1, N'Turmeric powder bulk', N'For our masala blending unit.', 'spices', 130, 170, 500, N'Kilogram', 'MH', N'Pune', N'turmeric,haldi', NULL, 60, 18),
-    ('de500000-0000-4000-8002-000000000007', 2, N'Red chilli powder', N'Medium hot, good colour.', 'spices', 150, 200, 200, N'Kilogram', 'GJ', N'Ahmedabad', N'chilli,red chilli', NULL, 60, 22),
-    ('de500000-0000-4000-8002-000000000008', 6, N'Basmati rice for export order', N'1121 steam, packed in 20 kg bags.', 'grains-pulses', 80, 100, 20000, N'Kilogram', 'KA', N'Bengaluru', N'rice,basmati', 40, 60, 26),
-    -- Below the seller's MOQ (300 kg against 500 kg).
-    ('de500000-0000-4000-8002-000000000009', 1, N'Toor dal monthly', N'Monthly supply for our canteen.', 'grains-pulses', 100, 120, 300, N'Kilogram', 'MH', N'Pune', N'toor,dal', NULL, 60, 30),
-    ('de500000-0000-4000-8002-000000000010', 6, N'Corrugated boxes for dal packing', N'Brown boxes, 30 kg capacity.', 'corrugated-boxes', 10, 20, 5000, N'Piece', 'KA', N'Bengaluru', N'box,carton', 10, 60, 34),
-    ('de500000-0000-4000-8002-000000000011', 2, N'Export cartons 5-ply', N'For textile export shipments.', 'corrugated-boxes', 40, 55, 1000, N'Piece', 'GJ', N'Surat', N'carton,export', 20, 60, 38),
-    ('de500000-0000-4000-8002-000000000012', 1, N'TMT bars for building project', N'Fe 500D, mixed sizes, delivery to site.', 'steel-tmt-bars', 50000, 55000, 20, N'Tonne', 'MH', N'Pune', N'tmt,steel', 30, 60, 42),
-    ('de500000-0000-4000-8002-000000000013', 2, N'Cement 53 grade', N'OPC 53, 50 kg bags.', 'cement-concrete', 330, 360, 1000, N'Piece', 'GJ', N'Ahmedabad', N'cement,opc', 15, 60, 46),
-    -- dev.both sells vitrified tiles, but must never see their own product as a match.
-    ('de500000-0000-4000-8002-000000000014', 6, N'Floor tiles for showroom', N'Large format glossy tiles.', 'tiles-sanitaryware', 50, 80, 3000, N'Square foot', 'KA', N'Bengaluru', N'tiles,flooring', 30, 60, 50),
-    ('de500000-0000-4000-8002-000000000015', 1, N'LED bulbs for retail store', N'9W cool white, B22.', 'lighting', 40, 55, 2000, N'Piece', 'MH', N'Pune', N'led,bulb', NULL, 60, 56),
-    ('de500000-0000-4000-8002-000000000016', 2, N'Solar panels for rooftop', N'50 kW rooftop project.', 'solar-power', 12000, 14000, 50, N'Piece', 'GJ', N'Surat', N'solar,panel', 60, 60, 62),
-    -- No budget: price is "not specified".
-    ('de500000-0000-4000-8002-000000000017', 1, N'Groundnut oil', N'For our restaurant chain.', 'edible-oils', NULL, NULL, 500, N'Litre', 'MH', N'Pune', N'groundnut,oil', NULL, 60, 68),
-    -- No seller lists pumps: no matches.
-    ('de500000-0000-4000-8002-000000000018', 2, N'Industrial pumps 5HP', N'Monoblock pumps for a dyeing unit.', 'pumps-motors', 15000, 25000, 10, N'Piece', 'GJ', N'Surat', N'pump,motor', 30, 60, 74),
-    ('de500000-0000-4000-8002-000000000019', 1, N'Woollen fabric for winter wear', N'Wool or wool blend.', 'fabrics', 300, 500, 1000, N'Metre', 'MH', N'Pune', N'wool,fabric', 45, 60, 80),
-    -- Budget "up to 40": overlaps the 30-45 tape only partly.
-    ('de500000-0000-4000-8002-000000000020', 2, N'Packing tape', N'Transparent, 48 mm.', 'labels-tapes', NULL, 40, 500, N'Piece', 'GJ', N'Surat', N'tape', NULL, 60, 86),
-    -- Never shown: expired yesterday (the hourly job may not have marked it yet).
-    ('de500000-0000-4000-8002-000000000021', 1, N'Silk sarees for wedding season', N'Expired requirement, should never appear.', 'garments-apparel', 2000, 5000, 100, N'Piece', 'MH', N'Pune', N'silk,saree', NULL, -1, 1500);
-
-INSERT dbo.Requirements (Id, BuyerUserId, Title, Description, CategoryId, BudgetMin, BudgetMax, Quantity, UnitId,
-                         StateId, CityId, Keywords, NeededBy, Status, ExpiresAt, CreatedAt, UpdatedAt)
-SELECT r.Id, u.Id, r.Title, r.Description, c.Id, r.BudgetMin, r.BudgetMax, r.Quantity, un.Id, s.Id, ci.Id, r.Keywords,
-       CASE WHEN r.NeededInDays IS NULL THEN NULL ELSE CAST(DATEADD(DAY, r.NeededInDays, @Now) AS date) END,
-       'Active', DATEADD(DAY, r.ExpiresInDays, @Now), DATEADD(HOUR, -r.AgeHours, @Now), @Now
-FROM @Requirements r
-JOIN @Users u ON u.Id = CAST('de500000-0000-4000-8000-00000000000' + CAST(r.Buyer AS varchar(1)) AS uniqueidentifier)
-JOIN dbo.Categories c ON c.Slug = r.Slug
-JOIN dbo.Units un ON un.Name = r.UnitName
-JOIN dbo.States s ON s.Code = r.StateCode
-JOIN dbo.Cities ci ON ci.StateId = s.Id AND ci.Name = r.CityName
-WHERE EXISTS (SELECT 1 FROM dbo.Users x WHERE x.Id = u.Id)
-  AND NOT EXISTS (SELECT 1 FROM dbo.Requirements x WHERE x.Id = r.Id);
-
 /* ===================== Check ===================== */
 
 -- A typo in a slug, unit or city would silently skip a row; fail loudly instead.
 DECLARE @MissingProducts int = (SELECT COUNT(*) FROM @Products p WHERE NOT EXISTS (SELECT 1 FROM dbo.Products x WHERE x.Id = p.Id));
-DECLARE @MissingRequirements int = (SELECT COUNT(*) FROM @Requirements r WHERE NOT EXISTS (SELECT 1 FROM dbo.Requirements x WHERE x.Id = r.Id));
 DECLARE @MissingProfiles int = (SELECT COUNT(*) FROM @Users u WHERE NOT EXISTS (SELECT 1 FROM dbo.CompanyProfiles x WHERE x.UserId = u.Id));
 
-IF @MissingProducts + @MissingRequirements + @MissingProfiles > 0
+IF @MissingProducts + @MissingProfiles > 0
 BEGIN
     ROLLBACK TRANSACTION;
-    RAISERROR(N'Demo seed incomplete (%d products, %d requirements, %d profiles missing). Is an email already used by another account? Nothing was saved.', 16, 1, @MissingProducts, @MissingRequirements, @MissingProfiles);
+    RAISERROR(N'Demo seed incomplete (%d products, %d profiles missing). Is an email already used by another account? Nothing was saved.', 16, 1, @MissingProducts, @MissingProfiles);
     RETURN;
 END;
 
 COMMIT TRANSACTION;
-PRINT N'Demo data ready: 7 users (sign in with the password you hashed), 22 products, 21 requirements. Remove it with DEMO_RemoveData.sql.';
+PRINT N'Demo data ready: 7 users (sign in with the password you hashed), 22 products. Remove it with DEMO_RemoveData.sql.';

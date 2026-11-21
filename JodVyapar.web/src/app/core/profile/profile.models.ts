@@ -37,20 +37,6 @@ export interface UpdateProfileRequest {
   about: string | null;
 }
 
-/** GET /profile/{userId}: what other users see. Never has email, mobile or GSTIN. */
-export interface PublicProfile {
-  id: string;
-  fullName: string;
-  companyName: string;
-  cityName: string;
-  stateName: string;
-  roles: UserRole[];
-  about: string | null;
-  isEmailVerified: boolean;
-  isGstinVerified: boolean;
-  memberSince: string;
-}
-
 /** ProblemDetails `code` when adding a role before company details exist. */
 export const COMPANY_PROFILE_REQUIRED = 'COMPANY_PROFILE_REQUIRED';
 

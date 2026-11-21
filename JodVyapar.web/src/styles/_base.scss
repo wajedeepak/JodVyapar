@@ -114,6 +114,20 @@ a {
   line-height: var(--jv-line-height-snug);
 }
 
+// A smaller text button for actions inside other content (a list's Retry, an inline "Resend code").
+.jv-compact-action {
+  --mat-button-text-container-height: var(--jv-control-height-sm);
+  --mat-button-text-horizontal-padding: var(--jv-space-2);
+}
+
+// A text button inside <app-alert-banner> (Retry, Dismiss, Edit product): compact, lined up with the text.
+.jv-banner-action {
+  --mat-button-text-container-height: var(--jv-control-height-sm);
+  --mat-button-text-horizontal-padding: var(--jv-space-2);
+  margin-top: var(--jv-space-2);
+  margin-left: calc(-1 * var(--jv-space-2));
+}
+
 // Vertical rhythm for forms and page sections.
 .jv-stack {
   display: flex;

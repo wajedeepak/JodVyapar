@@ -23,7 +23,7 @@
     @case ('error') {
       <app-alert-banner type="error" title="Couldn't load your products">
         <p>{{ loadError() }}</p>
-        <button mat-button type="button" class="banner-action" (click)="reload()">Retry</button>
+        <button mat-button type="button" class="jv-banner-action" (click)="reload()">Retry</button>
       </app-alert-banner>
     }
 
@@ -49,7 +49,7 @@
               <app-status-badge listingBadge [status]="product.status" />
               <div listingActions>
                 @if (product.status === 'Active') {
-                  <a mat-button [routerLink]="['/my/products', product.id, 'matches']">View matches</a>
+                  <a mat-button [routerLink]="['/products', product.id]">Preview</a>
                 }
                 <a mat-button [routerLink]="['/products', product.id, 'edit']">Edit</a>
                 @if (product.status === 'Active') {

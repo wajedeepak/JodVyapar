@@ -7,6 +7,9 @@ public static class RateLimitPolicies
 {
     /// <summary>Per-IP fixed window for every /auth endpoint. Limits come from RateLimiting:Auth.</summary>
     public const string Auth = "auth";
+
+    /// <summary>Per-IP limit on deal writes (quote requests and offer actions), on top of the per-buyer daily cap.</summary>
+    public const string DealWrites = "deal-writes";
 }
 
 public static class RateLimitingExtensions
@@ -50,6 +53,20 @@ public static class RateLimitingExtensions
                         return new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = section.GetValue("PermitLimit", 20),
+                            Window = TimeSpan.FromSeconds(section.GetValue("WindowSeconds", 60)),
+                            QueueLimit = 0,
+                        };
+                    }));
+
+            options.AddPolicy(RateLimitPolicies.DealWrites, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ =>
+                    {
+                        var section = httpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection("RateLimiting:DealWrites");
+                        return new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = section.GetValue("PermitLimit", 60),
                             Window = TimeSpan.FromSeconds(section.GetValue("WindowSeconds", 60)),
                             QueueLimit = 0,
                         };

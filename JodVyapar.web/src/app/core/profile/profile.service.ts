@@ -4,7 +4,7 @@ import { Observable, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
-import { MyProfile, PublicProfile, UpdateProfileRequest } from './profile.models';
+import { MyProfile, UpdateProfileRequest } from './profile.models';
 
 /** /api/v1/profile. Adding a role lives on AuthService.addRole, because it replaces the session. */
 @Injectable({ providedIn: 'root' })
@@ -24,9 +24,5 @@ export class ProfileService {
         this.auth.updateCachedUser({ fullName: profile.fullName, companyName: profile.company?.companyName ?? null }),
       ),
     );
-  }
-
-  getPublic(userId: string): Observable<PublicProfile> {
-    return this.http.get<PublicProfile>(`${this.baseUrl}/${encodeURIComponent(userId)}`);
   }
 }

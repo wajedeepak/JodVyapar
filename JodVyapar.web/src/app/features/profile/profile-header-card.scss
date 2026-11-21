@@ -51,20 +51,3 @@
   gap: var(--jv-space-2);
   margin-top: var(--jv-space-2);
 }
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--jv-space-3);
-  width: 100%;
-
-  @include bp.up(sm) {
-    flex-direction: column;
-    align-items: stretch;
-    width: auto;
-  }
-
-  &:empty {
-    display: none;
-  }
-}

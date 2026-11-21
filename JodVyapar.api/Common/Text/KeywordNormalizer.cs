@@ -2,7 +2,7 @@ namespace JodVyapar.Api.Common.Text;
 
 /// <summary>
 /// The one place keywords are normalized (lowercase, trimmed, inner spaces collapsed, split on commas,
-/// de-duplicated in first-seen order). Products, Requirements and later Matching all go through it, so
+/// de-duplicated in first-seen order). Products and Matching both go through it, so
 /// the same words always compare equal.
 /// </summary>
 public static class KeywordNormalizer

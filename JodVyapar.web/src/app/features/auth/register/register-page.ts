@@ -40,8 +40,8 @@ const MESSAGES: Record<string, Record<string, string>> = {
 };
 
 const ROLE_OPTIONS: readonly ChoiceOption<RegistrableRole>[] = [
-  { value: 'Buyer', title: 'I want to buy', description: 'Post requirements and find suppliers.', icon: 'shopping_bag' },
-  { value: 'Seller', title: 'I want to sell', description: 'List products and reach new buyers.', icon: 'storefront' },
+  { value: 'Buyer', title: 'Buy', description: 'Find products and request quotes.', icon: 'shopping_bag' },
+  { value: 'Seller', title: 'Sell', description: 'List products.', icon: 'storefront' },
 ];
 
 @Component({

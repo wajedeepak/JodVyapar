@@ -11,9 +11,12 @@
 SET NOCOUNT ON;
 GO
 
+DROP TABLE IF EXISTS dbo.Reports;
+DROP TABLE IF EXISTS dbo.DealOffers;
+DROP TABLE IF EXISTS dbo.Deals;
+DROP SEQUENCE IF EXISTS dbo.DealNumberSequence;
 DROP TABLE IF EXISTS dbo.ProductImages;
 DROP TABLE IF EXISTS dbo.Products;
-DROP TABLE IF EXISTS dbo.Requirements;
 DROP TABLE IF EXISTS dbo.Units;
 DROP TABLE IF EXISTS dbo.ActivityEvents;
 DROP TABLE IF EXISTS dbo.EmailOtps;

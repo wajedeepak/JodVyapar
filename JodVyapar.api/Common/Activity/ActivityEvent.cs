@@ -7,12 +7,17 @@ namespace JodVyapar.Api.Common.Activity;
 /// <summary>Event type names stored in ActivityEvents.EventType (max 50 characters).</summary>
 public static class ActivityEventTypes
 {
-    public const string ProfileViewed = "ProfileViewed";
     public const string ProductCreated = "ProductCreated";
-    public const string RequirementCreated = "RequirementCreated";
     public const string SearchPerformed = "SearchPerformed";
     public const string MatchesShown = "MatchesShown";
     public const string MatchOpened = "MatchOpened";
+    public const string QuoteRequested = "QuoteRequested";
+    public const string OfferMade = "OfferMade";
+    public const string OfferAccepted = "OfferAccepted";
+    public const string DealFinalized = "DealFinalized";
+    public const string DealDeclined = "DealDeclined";
+    public const string DealCancelled = "DealCancelled";
+    public const string DealExpired = "DealExpired";
 }
 
 /// <summary>What an event is about, stored in ActivityEvents.TargetType (max 50 characters).</summary>
@@ -20,7 +25,7 @@ public static class ActivityTargetTypes
 {
     public const string User = "User";
     public const string Product = "Product";
-    public const string Requirement = "Requirement";
+    public const string Deal = "Deal";
 }
 
 /// <summary>

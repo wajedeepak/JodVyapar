@@ -14,6 +14,7 @@ import { MatButton } from '@angular/material/button';
     <button
       mat-button
       type="button"
+      class="jv-compact-action"
       [disabled]="secondsLeft() > 0 || sending()"
       [attr.aria-busy]="sending() || null"
       (click)="resend.emit()"

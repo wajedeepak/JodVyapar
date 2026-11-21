@@ -3,22 +3,20 @@ using System.Net.Http.Json;
 using JodVyapar.Api.Common.Activity;
 using JodVyapar.Api.Features.Identity;
 using JodVyapar.Api.Features.Matching;
-using JodVyapar.Api.Features.Requirements;
 using Microsoft.EntityFrameworkCore;
 using static JodVyapar.Api.Tests.ListingTestData;
 
 namespace JodVyapar.Api.Tests;
 
 /// <summary>
-/// GET /search/products, /search/requirements, /products|requirements/{id}/matches, /matches/top,
-/// the public listing pages and POST /activity/match-opened. The test database is shared, so each test
-/// tags its listings with a unique keyword and searches for it.
+/// GET /search/products, GET /products/{id}/public and POST /activity/match-opened, plus proof that the
+/// removed requirement, matches and public-profile routes are gone. The test database is shared, so each
+/// test tags its products with a unique keyword and searches for it.
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class SearchTests(ApiFactory factory)
 {
     private const string SearchProducts = "/api/v1/search/products";
-    private const string SearchRequirements = "/api/v1/search/requirements";
 
     private readonly HttpClient _client = factory.CreateClient();
 
@@ -35,8 +33,11 @@ public sealed class SearchTests(ApiFactory factory)
         return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 
-    /// <summary>A keyword no other test uses (letters and digits only, so it survives normalization).</summary>
-    private static string Tag() => $"tag{Guid.NewGuid():N}"[..15];
+    /// <summary>
+    /// A keyword no other test uses. Letters only: it survives normalization, and a run of 10 digits would be
+    /// rejected as a phone number by the contact-details filter.
+    /// </summary>
+    private static string Tag() => "tag" + string.Concat(Guid.NewGuid().ToString("N")[..12].Select(c => (char)('a' + Convert.ToInt32(c.ToString(), 16))));
 
     private static string State(string code) => SeedIds.For($"state:{code}").ToString();
 
@@ -45,25 +46,119 @@ public sealed class SearchTests(ApiFactory factory)
     // ---------- Roles ----------
 
     [Fact]
-    public async Task SearchProducts_NeedsBuyerRole()
+    public async Task SearchProducts_NeedsBuyerRole_SellersGet403()
     {
         var seller = await RegisterAsync("Seller");
         var buyer = await RegisterAsync("Buyer");
+        var both = await RegisterAsync("Buyer", "Seller");
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await GetAsync(SearchProducts, null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync(SearchProducts, seller.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await GetAsync(SearchProducts, buyer.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync($"{SearchProducts}?q=cotton", seller.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"{SearchProducts}?q=cotton", buyer.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"{SearchProducts}?q=cotton", both.AccessToken)).StatusCode);
+    }
+
+    // ---------- Removed routes ----------
+
+    [Theory]
+    [InlineData("GET", "/api/v1/requirements/mine")]
+    [InlineData("POST", "/api/v1/requirements")]
+    [InlineData("GET", "/api/v1/requirements/00000000-0000-0000-0000-000000000001")]
+    [InlineData("GET", "/api/v1/requirements/00000000-0000-0000-0000-000000000001/public")]
+    [InlineData("GET", "/api/v1/requirements/00000000-0000-0000-0000-000000000001/matches")]
+    [InlineData("GET", "/api/v1/search/requirements")]
+    [InlineData("GET", "/api/v1/products/00000000-0000-0000-0000-000000000001/matches")]
+    [InlineData("GET", "/api/v1/matches/top?as=Buyer")]
+    [InlineData("GET", "/api/v1/profile/00000000-0000-0000-0000-000000000001")]
+    [InlineData("GET", "/api/v1/profile/00000000-0000-0000-0000-000000000001/products")]
+    [InlineData("GET", "/api/v1/profile/00000000-0000-0000-0000-000000000001/requirements")]
+    public async Task RemovedRoutes_Return404(string method, string url)
+    {
+        var user = await RegisterAsync("Buyer", "Seller");
+
+        var response = await TestAccounts.SendAsync(_client, new HttpMethod(method), url, user.AccessToken, method == "GET" ? null : new { });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // ---------- Anonymity ----------
+
+    [Fact]
+    public async Task SearchAndProductPage_NeverIdentifyTheSeller()
+    {
+        var tag = Tag();
+        var seller = await RegisterAsync("Seller");
+        var buyer = await RegisterAsync("Buyer");
+        var updated = await TestAccounts.SendAsync(_client, HttpMethod.Put, "/api/v1/profile/me", seller.AccessToken, new
+        {
+            fullName = "Asha Patel",
+            companyName = "Patel Textiles Pvt Ltd",
+            mobile = "9876543210",
+            stateId = SeedIds.For("state:MH"),
+            cityId = SeedIds.For("city:MH:Pune"),
+            gstin = "27ABCDE1234F1Z5",
+            about = (string?)null,
+        });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var product = await CreateProductAsync(_client, seller.AccessToken, Product(keywords: [tag]));
+
+        foreach (var url in new[] { $"{SearchProducts}?q={tag}", $"{Products}/{product.Id}/public" })
+        {
+            var response = await GetAsync(url, buyer.AccessToken);
+            var json = await response.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains(product.Id.ToString(), json);
+
+            // No identity field at any depth...
+            var names = TestJson.PropertyNames(json);
+            foreach (var field in new[] { "userid", "selleruserid", "fullname", "name", "companyname", "email", "mobile", "gstin" })
+            {
+                Assert.DoesNotContain(field, names);
+            }
+
+            // ...and no identity value anywhere.
+            Assert.DoesNotContain(seller.User.Id.ToString(), json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Asha Patel", json);
+            Assert.DoesNotContain("Patel Textiles", json);
+            Assert.DoesNotContain(seller.User.Email, json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("9876543210", json);
+            Assert.DoesNotContain("27ABCDE1234F1Z5", json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("/profile/", json);
+        }
     }
 
     [Fact]
-    public async Task SearchRequirements_NeedsSellerRole()
+    public async Task ProductPage_ShowsAnonymousSeller_AndIsOwnOnlyForTheOwner()
+    {
+        var seller = await RegisterAsync("Buyer", "Seller");
+        var buyer = await RegisterAsync("Buyer");
+        var active = await CreateProductAsync(_client, seller.AccessToken);
+        var paused = await CreateProductAsync(_client, seller.AccessToken);
+        await TestAccounts.SendAsync(_client, HttpMethod.Post, $"{Products}/{paused.Id}/pause", seller.AccessToken);
+
+        var detail = await GetOkAsync<ProductDetailDto>($"{Products}/{active.Id}/public", buyer.AccessToken);
+        var own = await GetOkAsync<ProductDetailDto>($"{Products}/{active.Id}/public", seller.AccessToken);
+
+        Assert.Equal(active.Title, detail.Product.Title);
+        Assert.Equal("Mumbai", detail.Seller.CityName);
+        Assert.Equal("Maharashtra", detail.Seller.StateName);
+        Assert.True(detail.Seller.IsEmailVerified);
+        Assert.False(detail.Seller.IsGstinVerified);
+        Assert.InRange(detail.Seller.MemberSince, DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddMinutes(1));
+        Assert.False(detail.IsOwn);
+        Assert.True(own.IsOwn);
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{Products}/{paused.Id}/public", buyer.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{Products}/{Guid.NewGuid()}/public", buyer.AccessToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task OwnProductEndpoints_StillWork()
     {
         var seller = await RegisterAsync("Seller");
-        var buyer = await RegisterAsync("Buyer");
+        var product = await CreateProductAsync(_client, seller.AccessToken);
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await GetAsync(SearchRequirements, null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync(SearchRequirements, buyer.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await GetAsync(SearchRequirements, seller.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"{Products}/{product.Id}", seller.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"{Products}/mine", seller.AccessToken)).StatusCode);
     }
 
     // ---------- Hard filters ----------
@@ -92,97 +187,50 @@ public sealed class SearchTests(ApiFactory factory)
             await db.Users.Where(u => u.Id == disabled.User.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsDeleted, true));
         });
 
-        var result = await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?q={tag}", me.AccessToken);
+        var result = await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}", me.AccessToken);
 
-        Assert.Equal(ResultSources.Search, result.Source);
         Assert.Equal(active.Id, Assert.Single(result.Items).Id);
-        Assert.Equal(seller.User.Id, result.Items[0].Seller.UserId);
+        Assert.Equal("Mumbai", result.Items[0].Seller.CityName);
     }
 
     [Fact]
-    public async Task SearchRequirements_ShowsOnlyActiveUnexpiredRequirementsOfOthers()
+    public async Task EmptySearch_ReturnsNoResults()
     {
         var tag = Tag();
-        var body = Requirement(title: "Need cotton yarn", keywords: [tag]);
         var buyer = await RegisterAsync("Buyer");
-        var me = await RegisterAsync("Buyer", "Seller");
+        var seller = await RegisterAsync("Seller");
+        await CreateProductAsync(_client, seller.AccessToken, Product(keywords: [tag]));
 
-        var active = await CreateRequirementAsync(_client, buyer.AccessToken, body);
-        var paused = await CreateRequirementAsync(_client, buyer.AccessToken, body);
-        var fulfilled = await CreateRequirementAsync(_client, buyer.AccessToken, body);
-        var overdue = await CreateRequirementAsync(_client, buyer.AccessToken, body);
-        await CreateRequirementAsync(_client, me.AccessToken, body);
-        await TestAccounts.SendAsync(_client, HttpMethod.Post, $"{Requirements}/{paused.Id}/pause", buyer.AccessToken);
-        await TestAccounts.SendAsync(_client, HttpMethod.Post, $"{Requirements}/{fulfilled.Id}/fulfill", buyer.AccessToken);
-        await factory.WithDbAsync(db => db.Set<Requirement>().Where(r => r.Id == overdue.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.ExpiresAt, DateTime.UtcNow.AddMinutes(-5))));
+        var result = await GetOkAsync<SearchResultDto>(SearchProducts, buyer.AccessToken);
 
-        var result = await GetOkAsync<SearchResultDto<RequirementCardDto>>($"{SearchRequirements}?q={tag}", me.AccessToken);
-
-        Assert.Equal(active.Id, Assert.Single(result.Items).Id);
-        Assert.Equal(buyer.User.Id, result.Items[0].Buyer.UserId);
-    }
-
-    [Fact]
-    public async Task Results_NeverExposeContactDetails()
-    {
-        var tag = Tag();
-        var user = await RegisterAsync("Buyer", "Seller");
-        var viewer = await RegisterAsync("Buyer", "Seller");
-        var product = await CreateProductAsync(_client, user.AccessToken, Product(keywords: [tag]));
-        var requirement = await CreateRequirementAsync(_client, user.AccessToken, Requirement(keywords: [tag]));
-
-        foreach (var url in new[]
-        {
-            $"{SearchProducts}?q={tag}",
-            $"{SearchRequirements}?q={tag}",
-            $"{Products}/{product.Id}/public",
-            $"{Requirements}/{requirement.Id}/public",
-        })
-        {
-            var response = await GetAsync(url, viewer.AccessToken);
-            var json = await response.Content.ReadAsStringAsync();
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains(user.User.Id.ToString(), json);
-            Assert.DoesNotContain("9876543210", json);
-            Assert.DoesNotContain(user.User.Email, json);
-            Assert.DoesNotContain("mobile", json, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("\"email\"", json, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("gstin\"", json, StringComparison.OrdinalIgnoreCase);
-        }
+        Assert.Empty(result.Items);
+        Assert.Equal(0, result.TotalCount);
+        Assert.DoesNotContain(await EventsAsync(buyer.User.Id), e => e.EventType == ActivityEventTypes.SearchPerformed);
     }
 
     // ---------- Scoring and filters ----------
 
     [Fact]
-    public async Task RequirementMatches_SortedByScore_BestFirst()
+    public async Task Search_ScoresWithTheBuyerBudget_BestFirst()
     {
         var tag = Tag();
         var buyer = await RegisterAsync("Buyer");
         var seller = await RegisterAsync("Seller");
-        // Chemicals: no other test lists there, so the shared database can't crowd these off the page.
-        var requirement = await CreateRequirementAsync(_client, buyer.AccessToken, Requirement(category: "category:dyes-pigments", keywords: [tag], budgetMin: 100, budgetMax: 200, quantity: 500));
+        var exact = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:dyes-pigments", keywords: [tag], priceMin: 120, priceMax: 150));
+        var partly = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:paints-coatings", keywords: [tag], priceMin: 150, priceMax: 300));
+        var outside = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:spices", keywords: [tag], priceMin: 500, priceMax: 600));
 
-        var exact = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:dyes-pigments", keywords: [tag], priceMin: 120, priceMax: 150, moq: 50));
-        var near = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:paints-coatings", keywords: [tag], city: "Mumbai", priceMin: 150, priceMax: 300, moq: 1000));
-        var otherCategory = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:spices", keywords: [tag]));
+        var result = await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}&priceMin=100&priceMax=200", buyer.AccessToken);
 
-        var result = await GetOkAsync<SearchResultDto<ProductCardDto>>($"{Requirements}/{requirement.Id}/matches?pageSize=50", buyer.AccessToken);
-
-        Assert.Equal(ResultSources.Listing, result.Source);
-        Assert.Equal(requirement.Id, result.For!.Id);
-        Assert.Equal(result.Items.Select(i => i.Match.Score).OrderDescending(), result.Items.Select(i => i.Match.Score));
-        Assert.DoesNotContain(result.Items, i => i.Id == otherCategory.Id);
-
-        var exactCard = Assert.Single(result.Items, i => i.Id == exact.Id);
-        var nearCard = Assert.Single(result.Items, i => i.Id == near.Id);
-        Assert.Equal(100, exactCard.Match.Score);
-        Assert.Equal("Best", exactCard.Match.Label);
-        Assert.Contains(exactCard.Match.Reasons, r => r.Text == "Same category" && r.IsPositive);
-        Assert.True(nearCard.Match.Score < exactCard.Match.Score);
-        var order = result.Items.Select(i => i.Id).ToList();
-        Assert.True(order.IndexOf(exact.Id) < order.IndexOf(near.Id));
+        // Keywords 25 x 1 + Budget 15 x 1 = 100; Keywords 25 x 1 + Budget 15 x 0.5 = 32.5 / 40 = 81.
+        Assert.Equal([exact.Id, partly.Id], result.Items.Select(i => i.Id));
+        Assert.DoesNotContain(result.Items, i => i.Id == outside.Id);
+        Assert.Equal(100, result.Items[0].Match.Score);
+        Assert.Equal("Best", result.Items[0].Match.Label);
+        Assert.Contains(result.Items[0].Match.Reasons, r => r.Text == "Price in range" && r.IsPositive);
+        Assert.Equal(81, result.Items[1].Match.Score);
+        Assert.Equal("Good", result.Items[1].Match.Label);
+        Assert.Contains(result.Items[1].Match.Reasons, r => r.Text == "Price partly in budget");
     }
 
     [Fact]
@@ -196,7 +244,7 @@ public sealed class SearchTests(ApiFactory factory)
         var spices = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:spices", keywords: [tag], city: "Pune", priceMin: 100));
 
         async Task<Guid[]> SearchAsync(string filters) =>
-            (await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?q={tag}&{filters}", buyer.AccessToken)).Items.Select(i => i.Id).Order().ToArray();
+            (await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}&{filters}", buyer.AccessToken)).Items.Select(i => i.Id).Order().ToArray();
 
         Assert.Equal(new[] { pune.Id, mumbai.Id, spices.Id }.Order(), await SearchAsync("sort=best"));
         Assert.Equal(new[] { pune.Id, spices.Id }.Order(), await SearchAsync($"stateId={State("MH")}&cityId={City("MH", "Pune")}"));
@@ -207,6 +255,20 @@ public sealed class SearchTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task FiltersWithoutText_StillSearch()
+    {
+        var buyer = await RegisterAsync("Buyer");
+        var seller = await RegisterAsync("Seller");
+        // Chemicals: no other test lists dyes, so the shared database can't crowd this off the page.
+        var product = await CreateProductAsync(_client, seller.AccessToken, Product(category: "category:dyes-pigments"));
+
+        var result = await GetOkAsync<SearchResultDto>($"{SearchProducts}?categoryId={SeedIds.For("category:dyes-pigments")}&pageSize=50", buyer.AccessToken);
+
+        Assert.Contains(result.Items, i => i.Id == product.Id);
+        Assert.All(result.Items, i => Assert.Equal(100, i.Match.Score));
+    }
+
+    [Fact]
     public async Task TextSearch_MatchesTitleDescriptionOrKeywords_AllTermsRequired()
     {
         var tag = Tag();
@@ -214,9 +276,9 @@ public sealed class SearchTests(ApiFactory factory)
         var seller = await RegisterAsync("Seller");
         var product = await CreateProductAsync(_client, seller.AccessToken, Product(title: $"Organic {tag} shirts", keywords: ["apparel"]));
 
-        Assert.Contains((await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?q={tag}", buyer.AccessToken)).Items, i => i.Id == product.Id);
-        Assert.Contains((await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?q={tag}+shirt", buyer.AccessToken)).Items, i => i.Id == product.Id);
-        Assert.Empty((await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?q={tag}+silk", buyer.AccessToken)).Items);
+        Assert.Contains((await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}", buyer.AccessToken)).Items, i => i.Id == product.Id);
+        Assert.Contains((await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}+shirt", buyer.AccessToken)).Items, i => i.Id == product.Id);
+        Assert.Empty((await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}+silk", buyer.AccessToken)).Items);
     }
 
     [Theory]
@@ -244,113 +306,6 @@ public sealed class SearchTests(ApiFactory factory)
         await AssertFieldErrorAsync(await GetAsync($"{SearchProducts}?q={new string('a', 101)}", buyer.AccessToken), "q");
     }
 
-    // ---------- Matches for the user's own listings ----------
-
-    [Fact]
-    public async Task ListingMatches_OnlyForTheOwner()
-    {
-        var seller = await RegisterAsync("Seller");
-        var otherSeller = await RegisterAsync("Seller");
-        var buyer = await RegisterAsync("Buyer");
-        var product = await CreateProductAsync(_client, seller.AccessToken);
-        var requirement = await CreateRequirementAsync(_client, buyer.AccessToken);
-
-        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"{Products}/{product.Id}/matches", seller.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{Products}/{product.Id}/matches", otherSeller.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync($"{Products}/{product.Id}/matches", buyer.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"{Requirements}/{requirement.Id}/matches", buyer.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync($"{Requirements}/{requirement.Id}/matches", seller.AccessToken)).StatusCode);
-    }
-
-    [Fact]
-    public async Task ProductMatches_FindRequirements_NotOwnOnes()
-    {
-        var tag = Tag();
-        var me = await RegisterAsync("Buyer", "Seller");
-        var buyer = await RegisterAsync("Buyer");
-        var product = await CreateProductAsync(_client, me.AccessToken, Product(keywords: [tag]));
-        var theirs = await CreateRequirementAsync(_client, buyer.AccessToken, Requirement(keywords: [tag]));
-        var mine = await CreateRequirementAsync(_client, me.AccessToken, Requirement(keywords: [tag]));
-
-        var result = await GetOkAsync<SearchResultDto<RequirementCardDto>>($"{Products}/{product.Id}/matches?pageSize=50", me.AccessToken);
-
-        Assert.Contains(result.Items, i => i.Id == theirs.Id);
-        Assert.DoesNotContain(result.Items, i => i.Id == mine.Id);
-    }
-
-    [Fact]
-    public async Task NoQueryOrFilters_ReturnsMatchesForOwnListings()
-    {
-        var tag = Tag();
-        var buyer = await RegisterAsync("Buyer");
-        var newBuyer = await RegisterAsync("Buyer");
-        var seller = await RegisterAsync("Seller");
-        var requirement = await CreateRequirementAsync(_client, buyer.AccessToken, Requirement(title: $"Need {tag}", keywords: [tag]));
-        var product = await CreateProductAsync(_client, seller.AccessToken, Product(title: $"{tag} yarn", keywords: [tag]));
-
-        var result = await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?pageSize=50", buyer.AccessToken);
-        var none = await GetOkAsync<SearchResultDto<ProductCardDto>>(SearchProducts, newBuyer.AccessToken);
-
-        Assert.Equal(ResultSources.YourListings, result.Source);
-        Assert.True(result.HasOwnListings);
-        Assert.Equal(requirement.Id, Assert.Single(result.Items, i => i.Id == product.Id).MatchedFor!.Id);
-        Assert.False(none.HasOwnListings);
-        Assert.Empty(none.Items);
-    }
-
-    [Fact]
-    public async Task TopMatches_UsesAHeldRole_UpToFive()
-    {
-        var buyer = await RegisterAsync("Buyer");
-        var seller = await RegisterAsync("Seller");
-        await CreateRequirementAsync(_client, buyer.AccessToken);
-        await CreateProductAsync(_client, seller.AccessToken);
-
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/api/v1/matches/top?as=Seller", buyer.AccessToken)).StatusCode);
-        await AssertFieldErrorAsync(await GetAsync("/api/v1/matches/top?as=Admin", buyer.AccessToken), "as");
-
-        var top = await GetOkAsync<TopMatchesDto>("/api/v1/matches/top?as=Buyer", buyer.AccessToken);
-        var sellerTop = await GetOkAsync<TopMatchesDto>("/api/v1/matches/top?as=Seller", seller.AccessToken);
-
-        Assert.True(top.HasOwnListings);
-        Assert.InRange(top.Products.Count, 1, 5);
-        Assert.Empty(top.Requirements);
-        Assert.InRange(sellerTop.Requirements.Count, 1, 5);
-    }
-
-    [Fact]
-    public async Task TopMatches_NoListings_Empty()
-    {
-        var seller = await RegisterAsync("Seller");
-
-        var top = await GetOkAsync<TopMatchesDto>("/api/v1/matches/top?as=Seller", seller.AccessToken);
-
-        Assert.False(top.HasOwnListings);
-        Assert.Empty(top.Requirements);
-    }
-
-    // ---------- Listing pages ----------
-
-    [Fact]
-    public async Task PublicListingPages_ActiveOnly()
-    {
-        var seller = await RegisterAsync("Seller");
-        var buyer = await RegisterAsync("Buyer");
-        var active = await CreateProductAsync(_client, seller.AccessToken);
-        var paused = await CreateProductAsync(_client, seller.AccessToken);
-        var requirement = await CreateRequirementAsync(_client, buyer.AccessToken);
-        await TestAccounts.SendAsync(_client, HttpMethod.Post, $"{Products}/{paused.Id}/pause", seller.AccessToken);
-
-        var detail = await GetOkAsync<ProductDetailDto>($"{Products}/{active.Id}/public", buyer.AccessToken);
-        var requirementDetail = await GetOkAsync<RequirementDetailDto>($"{Requirements}/{requirement.Id}/public", seller.AccessToken);
-
-        Assert.Equal(active.Title, detail.Product.Title);
-        Assert.Equal("Patel Textiles Pvt Ltd", detail.Seller.CompanyName);
-        Assert.Equal(buyer.User.Id, requirementDetail.Buyer.UserId);
-        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{Products}/{paused.Id}/public", buyer.AccessToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{Products}/{Guid.NewGuid()}/public", buyer.AccessToken)).StatusCode);
-    }
-
     // ---------- Activity ----------
 
     [Fact]
@@ -361,7 +316,7 @@ public sealed class SearchTests(ApiFactory factory)
         var seller = await RegisterAsync("Seller");
         await CreateProductAsync(_client, seller.AccessToken, Product(keywords: [tag]));
 
-        await GetOkAsync<SearchResultDto<ProductCardDto>>($"{SearchProducts}?q={tag}", buyer.AccessToken);
+        await GetOkAsync<SearchResultDto>($"{SearchProducts}?q={tag}", buyer.AccessToken);
 
         var events = await EventsAsync(buyer.User.Id);
         var searched = Assert.Single(events, e => e.EventType == ActivityEventTypes.SearchPerformed);
@@ -373,7 +328,7 @@ public sealed class SearchTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task MatchOpened_LogsEvent_ForPublicListingsOnly()
+    public async Task MatchOpened_LogsEvent_ForPublicProductsOnly()
     {
         var seller = await RegisterAsync("Seller");
         var buyer = await RegisterAsync("Buyer");
@@ -382,15 +337,13 @@ public sealed class SearchTests(ApiFactory factory)
         await TestAccounts.SendAsync(_client, HttpMethod.Post, $"{Products}/{paused.Id}/pause", seller.AccessToken);
         const string url = "/api/v1/activity/match-opened";
 
-        var opened = await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { targetType = "Product", targetId = active.Id, score = 92 });
-        var hidden = await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { targetType = "Product", targetId = paused.Id, score = 50 });
-        var wrongType = await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { targetType = "Requirement", targetId = active.Id, score = 50 });
+        var opened = await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { productId = active.Id, score = 92 });
+        var hidden = await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { productId = paused.Id, score = 50 });
 
         Assert.Equal(HttpStatusCode.NoContent, opened.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, wrongType.StatusCode);
-        await AssertFieldErrorAsync(await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { targetType = "User", targetId = active.Id, score = 50 }), "targetType");
-        await AssertFieldErrorAsync(await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { targetType = "Product", targetId = active.Id, score = 101 }), "score");
+        await AssertFieldErrorAsync(await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { productId = Guid.Empty, score = 50 }), "productId");
+        await AssertFieldErrorAsync(await TestAccounts.SendAsync(_client, HttpMethod.Post, url, buyer.AccessToken, new { productId = active.Id, score = 101 }), "score");
 
         var logged = Assert.Single(await EventsAsync(buyer.User.Id), e => e.EventType == ActivityEventTypes.MatchOpened);
         Assert.Equal(active.Id, logged.TargetId);

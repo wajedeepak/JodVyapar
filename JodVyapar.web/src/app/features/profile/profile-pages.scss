@@ -17,12 +17,6 @@
   gap: var(--jv-space-4);
 }
 
-.banner-action {
-  --mat-button-text-horizontal-padding: var(--jv-space-2);
-  margin-top: var(--jv-space-2);
-  margin-left: calc(-1 * var(--jv-space-2));
-}
-
 .mode-row {
   display: flex;
   flex-wrap: wrap;
