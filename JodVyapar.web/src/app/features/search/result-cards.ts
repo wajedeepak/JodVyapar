@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { productFacts } from '../../core/listings/listing-format';
-import { ProductCard } from '../../core/search/search.models';
+import { ProductCard, PublicProductCard } from '../../core/search/search.models';
 import { SearchService } from '../../core/search/search.service';
 import { ListingCard, MatchBadge, MatchReasons, SellerLine } from '../../shared/ui';
 import { RequestQuoteButton } from '../deals/request-quote';
@@ -62,4 +62,45 @@ export class ProductResultCard {
   protected opened(): void {
     this.search.matchOpened(this.product().id, this.product().match.score);
   }
+}
+
+/**
+ * A product on the public browse (visitors and sellers): image, facts and the anonymous seller line, without a match
+ * score or an action. Opening it goes to the product page, where a visitor can sign in to request a quote.
+ */
+@Component({
+  selector: 'app-public-result-card',
+  imports: [ListingCard, SellerLine],
+  template: `
+    <app-listing-card
+      [title]="product().title"
+      [category]="product().parentCategoryName + ' › ' + product().categoryName"
+      [facts]="facts()"
+      [showImage]="true"
+      [imageUrl]="product().imageUrl"
+      [headingLevel]="headingLevel()"
+      [link]="['/products', product().id]"
+    >
+      <div listingExtra class="extra">
+        <app-seller-line [seller]="product().seller" />
+      </div>
+    </app-listing-card>
+  `,
+  styles: `
+    :host {
+      display: block;
+      height: 100%;
+    }
+    .extra {
+      padding-top: var(--jv-space-2);
+      border-top: var(--jv-border-width) solid var(--jv-color-border);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PublicResultCard {
+  readonly product = input.required<PublicProductCard>();
+  readonly headingLevel = input<2 | 3>(3);
+
+  protected readonly facts = computed(() => productFacts(this.product()));
 }

@@ -47,6 +47,11 @@ export class AuthService {
   readonly roles = computed(() => this.currentUser()?.roles ?? []);
 
   /** True when the user holds both Buyer and Seller, so a mode switcher should be shown. */
+  /** Holds Buyer or Seller: can use the marketplace (Home, Search, Deals). */
+  readonly hasMarketplaceRole = computed(() => this.roles().includes('Buyer') || this.roles().includes('Seller'));
+  /** Holds Admin and no marketplace role: the app is just Admin and Profile. */
+  readonly isAdminOnly = computed(() => this.roles().includes('Admin') && !this.hasMarketplaceRole());
+
   readonly canSwitchMode = computed(() => this.roles().includes('Buyer') && this.roles().includes('Seller'));
 
   /**

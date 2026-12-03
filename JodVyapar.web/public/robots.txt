@@ -1,0 +1,12 @@
+# Public pages: the landing page, browse, products and the legal pages. Signed-in areas are not for crawlers.
+# Replace the host in the Sitemap line (and in sitemap.xml) with the production address before launch.
+User-agent: *
+Allow: /
+Disallow: /auth/
+Disallow: /admin
+Disallow: /deals
+Disallow: /profile
+Disallow: /my/
+Disallow: /search
+
+Sitemap: https://www.jodvyapar.example/sitemap.xml

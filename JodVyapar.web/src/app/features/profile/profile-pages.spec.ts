@@ -32,6 +32,8 @@ const myProfile: MyProfile = {
     about: null,
     isMobileVerified: false,
     isGstinVerified: false,
+    businessType: null,
+    documentVerificationStatus: 'None',
   },
 };
 
@@ -77,6 +79,7 @@ describe('EditProfilePage', () => {
       stateId: 's1',
       cityId: 'c1',
       gstin: '',
+      businessType: '',
       about: '',
     });
     expect(form.dirty).toBe(false);
@@ -110,6 +113,7 @@ describe('EditProfilePage', () => {
       cityId: 'c1',
       gstin: '27ABCDE1234F1Z5',
       about: 'Cotton fabric.',
+      businessType: null,
     });
     request.flush({ ...myProfile, fullName: 'Asha P. Patel' });
 

@@ -45,6 +45,10 @@ public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProf
             .Matches(GstinPattern).WithMessage("Please enter a valid 15-character GSTIN, for example 27ABCDE1234F1Z5.")
             .When(r => r.Gstin is not null);
 
+        RuleFor(r => r.BusinessType)
+            .Must(t => BusinessTypes.Parse(t) is not null).WithMessage(BusinessTypes.Message)
+            .When(r => !string.IsNullOrWhiteSpace(r.BusinessType));
+
         RuleFor(r => r.About)
             .MaximumLength(AboutMaxLength).WithMessage($"About must be {AboutMaxLength} characters or fewer.");
     }

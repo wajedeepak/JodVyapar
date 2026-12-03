@@ -1,14 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 
 import { UserRole } from '../../core/auth/auth.models';
-import { Avatar, Badge, RoleBadges } from '../../shared/ui';
+import { Avatar, Badge, RoleBadges, TrustBadges } from '../../shared/ui';
 
 /** Identity card at the top of My Profile: avatar, name, company, location, role and verification badges, member-since. */
 @Component({
   selector: 'app-profile-header-card',
-  imports: [DatePipe, MatIcon, Avatar, Badge, RoleBadges],
+  imports: [DatePipe, MatIcon, Avatar, Badge, RoleBadges, TrustBadges],
   template: `
     <app-avatar [name]="fullName()" size="lg" />
     <div class="identity">
@@ -24,16 +24,11 @@ import { Avatar, Badge, RoleBadges } from '../../shared/ui';
       }
       <div class="badges">
         <app-role-badges [roles]="roles()" />
-        @if (isEmailVerified()) {
-          <app-badge variant="success" icon="verified">Email verified</app-badge>
-        } @else {
-          <app-badge icon="mail_outline">Email not verified</app-badge>
-        }
-        @if (isGstinVerified()) {
-          <app-badge variant="success" icon="verified">GSTIN verified</app-badge>
-        } @else {
-          <app-badge icon="receipt_long">GSTIN not verified</app-badge>
-        }
+        <app-trust-badges [flags]="flags()">
+          @if (!isEmailVerified()) {
+            <app-badge icon="mail_outline">Email not verified</app-badge>
+          }
+        </app-trust-badges>
       </div>
     </div>
   `,
@@ -49,4 +44,14 @@ export class ProfileHeaderCard {
   readonly roles = input.required<readonly UserRole[]>();
   readonly isEmailVerified = input(false);
   readonly isGstinVerified = input(false);
+  readonly hasGstin = input(false);
+  readonly isDocumentsVerified = input(false);
+
+  /** The same badges others see on your listings and deals. */
+  protected readonly flags = computed(() => ({
+    isEmailVerified: this.isEmailVerified(),
+    isGstinVerified: this.isGstinVerified(),
+    hasGstin: this.hasGstin(),
+    isDocumentsVerified: this.isDocumentsVerified(),
+  }));
 }

@@ -16,14 +16,16 @@ import { DealsService, problemCode } from '../../core/deals/deals.service';
 import { errorMessage } from '../../core/forms/form-errors';
 import { formatDateOnly, formatMoneyRange, formatQuantity } from '../../core/listings/listing-format';
 import { pollWhileVisible } from '../../core/polling/poll-while-visible';
-import { AlertBanner, Badge, EmptyState, PrimaryButton, Skeleton, confirm } from '../../shared/ui';
+import { AlertBanner, Badge, EmptyState, PrimaryButton, Skeleton, TrustBadges, confirm } from '../../shared/ui';
 import { DealStatusChip } from '../../shared/ui/deal-status/deal-status-chip';
 import { TimeLeft } from '../../shared/ui/time-left/time-left';
 import { ContactDetailsCard } from './contact-details-card';
 import { CounterForm } from './counter-form';
+import { DealOutcomePanel } from './deal-outcome';
 import { OfferTimeline } from './offer-timeline';
 import type { DealNotice } from './request-quote';
 import { ReportButton } from './report';
+import { SummaryPdfButton } from './summary-pdf-button';
 
 type PageStatus = 'loading' | 'ready' | 'not-found' | 'error';
 type Action = 'accept' | 'decline' | 'cancel' | 'counter';
@@ -52,6 +54,9 @@ type Action = 'accept' | 'decline' | 'cancel' | 'counter';
     CounterForm,
     OfferTimeline,
     ReportButton,
+    DealOutcomePanel,
+    SummaryPdfButton,
+    TrustBadges,
   ],
   templateUrl: './deal-page.html',
   styleUrl: './deal-page.scss',
@@ -145,6 +150,11 @@ export class DealPage {
       .subscribe((fresh) => fresh && this.refreshed(fresh));
   }
 
+  protected outcomeUpdated({ deal, message }: { deal: DealDetail; message: string }): void {
+    this.deal.set(deal);
+    this.notice.set(message);
+  }
+
   protected reload(): void {
     this.status.set('loading');
     this.fetch(this.id()).subscribe((result) => this.show(result));
@@ -229,7 +239,14 @@ export class DealPage {
   /** A silent refresh: if the other party acted meanwhile, say so (and drop a half-written counter). */
   private refreshed(fresh: DealDetail): void {
     const current = this.deal();
-    if (!current || (fresh.lastActivityAt === current.lastActivityAt && fresh.status === current.status)) {
+    if (!current) {
+      return;
+    }
+    if (fresh.lastActivityAt === current.lastActivityAt && fresh.status === current.status) {
+      // Outcomes don't change the activity time: show the other party's report without a banner.
+      if (fresh.outcome.status !== current.outcome.status || fresh.outcome.reason !== current.outcome.reason) {
+        this.deal.set(fresh);
+      }
       return;
     }
     const other = roleWord(fresh.counterparty.role);

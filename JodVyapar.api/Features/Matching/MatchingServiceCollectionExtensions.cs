@@ -26,6 +26,13 @@ public static class MatchingServiceCollectionExtensions
         services.AddScoped<CandidateQueries>();
         services.AddScoped<SearchService>();
         services.AddScoped<PublicListingService>();
+
+        services.AddOptions<PublicCatalogOptions>()
+            .Bind(configuration.GetSection(PublicCatalogOptions.SectionName))
+            .Validate(o => o.IsValid(), "PublicCatalog settings are invalid: CacheSeconds 0-3600 and ActivityDays 1-366.")
+            .ValidateOnStart();
+        services.AddMemoryCache();
+        services.AddScoped<PublicCatalogService>();
         return services;
     }
 }

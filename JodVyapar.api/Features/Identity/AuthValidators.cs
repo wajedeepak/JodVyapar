@@ -48,6 +48,15 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
             .Must(roles => roles!.All(role => AppRoles.FindSelfAssignable(role) is not null))
             .WithMessage("Please choose Buyer, Seller or both.");
 
+        RuleFor(r => r.BusinessType)
+            .Must(t => BusinessTypes.Parse(t) is not null).WithMessage(BusinessTypes.Message)
+            .When(r => !string.IsNullOrWhiteSpace(r.BusinessType));
+
+        RuleFor(r => r.Gstin)
+            .Must(g => System.Text.RegularExpressions.Regex.IsMatch(g!.Trim().ToUpperInvariant(), Profiles.UpdateProfileRequestValidator.GstinPattern))
+            .WithMessage("Please enter a valid 15-character GSTIN, for example 27ABCDE1234F1Z5.")
+            .When(r => !string.IsNullOrWhiteSpace(r.Gstin));
+
         RuleFor(r => r.ConsentAccepted)
             .Equal(true).WithMessage("Please accept the terms and privacy policy to continue.");
     }

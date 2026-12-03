@@ -7,13 +7,19 @@ namespace JodVyapar.Api.Features.Reference;
 /// <summary>Reference-data checks for product listings that need the database.</summary>
 public sealed class ListingReferenceChecker(AppDbContext db)
 {
-    /// <summary>Field errors (empty when all is well): active subcategory, city in state, active unit.</summary>
-    public async Task<IReadOnlyDictionary<string, string>> CheckAsync(Guid categoryId, Guid unitId, Guid stateId, Guid cityId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Field errors (empty when all is well): active subcategory, city in state, active unit.
+    /// <paramref name="currentCategoryId"/> is the product's saved category: an edit may keep it even after an
+    /// admin deactivated it (existing products keep their category).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, string>> CheckAsync(
+        Guid categoryId, Guid unitId, Guid stateId, Guid cityId, CancellationToken cancellationToken, Guid? currentCategoryId = null)
     {
         var errors = new Dictionary<string, string>();
 
+        var keepsSaved = categoryId == currentCategoryId;
         var isActiveSubcategory = await db.Set<Category>()
-            .AnyAsync(c => c.Id == categoryId && c.IsActive && c.ParentId != null && c.Parent!.IsActive, cancellationToken);
+            .AnyAsync(c => c.Id == categoryId && c.ParentId != null && (keepsSaved || (c.IsActive && c.Parent!.IsActive)), cancellationToken);
         if (!isActiveSubcategory)
         {
             errors["categoryId"] = "Please choose a subcategory.";

@@ -117,11 +117,4 @@ describe('HomePage', () => {
     fixture.detectChanges();
     expect(el.querySelector('.count')).toBeNull();
   });
-
-  it('points Admin-only accounts to the admin page and profile instead of mode cards', () => {
-    const { el, cards } = setup(['Admin']);
-    expect(cards()).toEqual([]);
-    expect(el.querySelector('a[href="/admin"]')).not.toBeNull();
-    expect(el.querySelector('a[href="/profile"]')).not.toBeNull();
-  });
 });

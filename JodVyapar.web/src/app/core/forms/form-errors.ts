@@ -28,6 +28,21 @@ export function errorMessage(error: unknown): string {
 }
 
 /**
+ * The message to show for a failed request outside a form: the first field error of a 400
+ * ValidationProblemDetails (e.g. "Please don't include phone numbers…"), otherwise `errorMessage()`.
+ */
+export function firstErrorMessage(error: unknown): string {
+  if (error instanceof HttpErrorResponse && error.status === 400) {
+    const errors = ((error.error ?? {}) as ProblemDetails).errors;
+    const first = errors ? Object.values(errors).find((messages) => messages.length > 0)?.[0] : undefined;
+    if (first) {
+      return first;
+    }
+  }
+  return errorMessage(error);
+}
+
+/**
  * Puts API validation errors (400 ValidationProblemDetails) on the matching form controls
  * and returns any message that belongs to the whole form (or null if every error was placed).
  */

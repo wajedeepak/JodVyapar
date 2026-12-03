@@ -147,7 +147,11 @@ public sealed record CounterpartyDto(
     bool IsEmailVerified,
     bool IsGstinVerified,
     DateTime MemberSince,
-    ContactDetailsDto? Contact);
+    ContactDetailsDto? Contact,
+    /// <summary>"GST provided" badge (the number itself only in Contact, after finalization).</summary>
+    bool HasGstin,
+    /// <summary>"Documents verified" badge. Never the document or its type.</summary>
+    bool IsDocumentsVerified);
 
 /// <summary>Quantity, price per unit (null = price open), quality and the total (null while the price is open).</summary>
 public sealed record DealTermsDto(decimal Quantity, decimal? PricePerUnit, string Quality, decimal? Total, bool IsBelowMoq);
@@ -178,7 +182,9 @@ public sealed record DealSummaryDto(
     bool IsMyTurn,
     DateTime? ExpiresAt,
     DateTime LastActivityAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    /// <summary>None, Completed or FellThrough (Finalized deals only; None means "awaiting outcome").</summary>
+    string Outcome);
 
 /// <summary>GET /deals/{id}: everything a member needs, including the offer history and the actions open to them.</summary>
 public sealed record DealDetailDto(
@@ -202,7 +208,16 @@ public sealed record DealDetailDto(
     DateTime? FinalizedAt,
     DateTime? ClosedAt,
     DateTime LastActivityAt,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    /// <summary>Set when JodVyapar closed the deal (e.g. "Closed by JodVyapar."). Never identifies anyone.</summary>
+    string? CloseReason,
+    DealOutcomeDto Outcome);
+
+/// <summary>
+/// The outcome of a Finalized deal. Status None, Completed or FellThrough; SetBy is "Buyer" or "Seller" and IsMine
+/// says whether the viewer set it. CanSet: the viewer may set or change it (Finalized deals only).
+/// </summary>
+public sealed record DealOutcomeDto(string Status, string? Reason, string? SetBy, bool IsMine, DateTime? SetAt, bool CanSet);
 
 /// <summary>POST /deals: the deal, and whether it already existed (an open deal for this buyer and product).</summary>
 public sealed record QuoteRequestResultDto(bool Existing, DealDetailDto Deal);

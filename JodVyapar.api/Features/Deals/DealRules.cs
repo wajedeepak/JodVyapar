@@ -14,7 +14,10 @@ public sealed class DealOptions
     /// <summary>New quote requests per buyer in any rolling 24 hours.</summary>
     public int MaxQuoteRequestsPerDay { get; set; } = 20;
 
-    public bool IsValid() => MaxCounters is >= 0 and <= 50 && OfferLifetimeHours is >= 1 and <= 720 && MaxQuoteRequestsPerDay >= 1;
+    /// <summary>A finalized deal with no outcome gets one "Did this deal go through?" reminder this many days after finalization.</summary>
+    public int OutcomeReminderDays { get; set; } = 7;
+
+    public bool IsValid() => MaxCounters is >= 0 and <= 50 && OfferLifetimeHours is >= 1 and <= 720 && MaxQuoteRequestsPerDay >= 1 && OutcomeReminderDays is >= 1 and <= 365;
 }
 
 /// <summary>What a member may do on a deal right now. Returned to the client as <c>availableActions</c>.</summary>
@@ -53,6 +56,7 @@ public static class DealRules
 {
     public const int QualityMaxLength = 200;
     public const int NoteMaxLength = 200;
+    public const int OutcomeReasonMaxLength = 200;
 
     /// <summary>The single Pending offer of an Open deal (the latest one), or null.</summary>
     public static DealOffer? PendingOffer(Deal deal) =>

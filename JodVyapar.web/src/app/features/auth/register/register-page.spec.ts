@@ -45,6 +45,7 @@ describe('RegisterPage roles', () => {
         mobile: '9876543210',
         password: 'Passw0rd1',
         consentAccepted: true,
+        businessType: 'Farmer',
         stateId: 's1',
       });
       http.expectOne((r) => r.url === `${api}/reference/cities`).flush([{ id: 'c1', stateId: 's1', name: 'Pune' }]);
@@ -90,5 +91,43 @@ describe('RegisterPage roles', () => {
     expect(request.request.body.roles).toEqual(expected);
     expect(request.request.body.role).toBeUndefined();
     request.flush({ requiresEmailVerification: true, email: 'asha@example.com' });
+  });
+
+  it('sends the business type and an optional GSTIN (upper-case, or null when blank)', () => {
+    const { fixture, http, cards, fillDetails, submit } = setup();
+    fillDetails();
+    cards()[1].click();
+    (fixture.componentInstance as unknown as { form: FormGroup }).form.patchValue({ gstin: ' 27abcde1234f1z5 ' });
+    fixture.detectChanges();
+
+    submit();
+
+    const request = http.expectOne(`${api}/auth/register`);
+    expect(request.request.body.businessType).toBe('Farmer');
+    expect(request.request.body.gstin).toBe('27ABCDE1234F1Z5');
+    request.flush({ requiresEmailVerification: true, email: 'asha@example.com' });
+  });
+
+  it('requires a business type and checks the GSTIN format, without calling the API', () => {
+    const { fixture, el, cards, fillDetails, submit } = setup();
+    fillDetails();
+    cards()[0].click();
+    (fixture.componentInstance as unknown as { form: FormGroup }).form.patchValue({ businessType: '', gstin: 'NOT-A-GSTIN' });
+    fixture.detectChanges();
+
+    submit();
+
+    expect(el.textContent).toContain('Please choose your type of business.');
+    expect(el.textContent).toContain('Please enter a valid 15-character GSTIN');
+    // No register request: verify() in afterEach fails if one was sent.
+  });
+
+  it('labels GSTIN as optional and tells farmers about document verification', () => {
+    const { fixture, el } = setup();
+    (fixture.componentInstance as unknown as { form: FormGroup }).form.patchValue({ businessType: 'Farmer' });
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('GSTIN (optional)');
+    expect(el.textContent).toContain('land record or an FPO certificate');
   });
 });

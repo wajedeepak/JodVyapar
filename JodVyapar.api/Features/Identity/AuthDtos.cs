@@ -13,6 +13,12 @@ public sealed class RegisterRequest
     /// <summary>"Buyer", "Seller" or both. At least one; Admin is rejected.</summary>
     public IReadOnlyList<string>? Roles { get; init; }
 
+    /// <summary>Farmer, Individual, Company or Other. Optional in the API (the web form asks for it).</summary>
+    public string? BusinessType { get; init; }
+
+    /// <summary>Optional. Format-checked when given; stored upper-case.</summary>
+    public string? Gstin { get; init; }
+
     public bool ConsentAccepted { get; init; }
 }
 

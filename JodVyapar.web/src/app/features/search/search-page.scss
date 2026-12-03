@@ -109,6 +109,22 @@
   display: none;
 }
 
+.hidden-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jv-space-1) var(--jv-space-2);
+  color: var(--jv-color-text-muted);
+  font-size: var(--jv-font-size-sm);
+
+  mat-icon {
+    width: var(--jv-icon-size-sm);
+    height: var(--jv-icon-size-sm);
+    font-size: var(--jv-icon-size-sm);
+    color: var(--jv-color-info);
+  }
+}
+
 .empty {
   border: var(--jv-border-width) solid var(--jv-color-border);
   border-radius: var(--jv-radius-lg);

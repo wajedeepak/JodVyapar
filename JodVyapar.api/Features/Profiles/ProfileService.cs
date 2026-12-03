@@ -47,7 +47,9 @@ public sealed class ProfileService(
                         u.CompanyProfile.Gstin,
                         u.CompanyProfile.About,
                         u.CompanyProfile.IsMobileVerified,
-                        u.CompanyProfile.IsGstinVerified),
+                        u.CompanyProfile.IsGstinVerified,
+                        u.CompanyProfile.BusinessType == null ? null : u.CompanyProfile.BusinessType.ToString(),
+                        u.CompanyProfile.DocumentVerificationStatus.ToString()),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -106,6 +108,10 @@ public sealed class ProfileService(
         company.CityId = request.CityId!.Value;
         company.Gstin = request.Gstin;
         company.About = request.About;
+        if (BusinessTypes.Parse(request.BusinessType) is { } businessType)
+        {
+            company.BusinessType = businessType;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Profile updated for user {UserId}", userId);

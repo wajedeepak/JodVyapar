@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The public pages of the single-page app. Replace https://www.jodvyapar.example with the production address before
+  launch. Product pages (/products/{id}) are not listed: they change all the time and would need a sitemap built by
+  the server, and without server-side rendering crawlers that don't run JavaScript see only index.html.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.jodvyapar.example/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://www.jodvyapar.example/browse</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.jodvyapar.example/legal/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://www.jodvyapar.example/legal/terms</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+</urlset>

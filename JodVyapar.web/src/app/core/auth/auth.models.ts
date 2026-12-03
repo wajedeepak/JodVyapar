@@ -73,5 +73,9 @@ export interface RegisterRequest {
   cityId: string;
   /** Buyer, Seller or both; at least one. */
   roles: RegistrableRole[];
+  /** Farmer, Individual, Company or Other (the form requires it; the API accepts it blank). */
+  businessType: string;
+  /** Optional; null when blank. */
+  gstin: string | null;
   consentAccepted: boolean;
 }

@@ -18,6 +18,9 @@ public sealed record ProductRow(
     decimal PriceMin,
     decimal? PriceMax,
     string UnitSymbol,
+    Guid UnitId,
+    string? UnitGroup,
+    decimal UnitFactor,
     decimal MinOrderQty,
     Guid StateId,
     string StateName,
@@ -34,16 +37,16 @@ public sealed record ProductRow(
 /// </summary>
 public sealed class CandidateQueries(AppDbContext db)
 {
-    /// <summary>Sellers whose products may be shown: not disabled (soft-deleted), email verified, company profile filled in.</summary>
+    /// <summary>Sellers whose products may be shown: not deleted or suspended, email verified, company profile filled in.</summary>
     public IQueryable<ApplicationUser> VisibleSellers =>
-        db.Users.Where(u => !u.IsDeleted && u.EmailConfirmed && u.CompanyProfile != null);
+        db.Users.Where(u => !u.IsDeleted && !u.IsSuspended && u.EmailConfirmed && u.CompanyProfile != null);
 
-    /// <summary>Products anyone may see. Pass the viewer to also leave out their own.</summary>
+    /// <summary>Products anyone may see (Active, not hidden by an admin, visible seller). Pass the viewer to also leave out their own.</summary>
     public IQueryable<Product> PublicProducts(Guid? excludeOwnerId = null)
     {
         var sellers = VisibleSellers;
         var products = db.Set<Product>().AsNoTracking()
-            .Where(p => p.Status == ProductStatus.Active && sellers.Any(u => u.Id == p.SellerUserId));
+            .Where(p => p.Status == ProductStatus.Active && p.HiddenAt == null && sellers.Any(u => u.Id == p.SellerUserId));
         return excludeOwnerId is { } viewer ? products.Where(p => p.SellerUserId != viewer) : products;
     }
 
@@ -55,9 +58,11 @@ public sealed class CandidateQueries(AppDbContext db)
         terms.Aggregate(products, (query, term) => query.Where(p =>
             p.Title.Contains(term) || (p.Description != null && p.Description.Contains(term)) || (p.Keywords != null && p.Keywords.Contains(term))));
 
-    public Task<List<ProductRow>> LoadProductsAsync(IQueryable<Product> products, int max, CancellationToken cancellationToken) =>
+    /// <summary>Newest first; <paramref name="skip"/> pages through them (the public browse without a search).</summary>
+    public Task<List<ProductRow>> LoadProductsAsync(IQueryable<Product> products, int max, CancellationToken cancellationToken, int skip = 0) =>
         products
             .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+            .Skip(skip)
             .Take(max)
             .Select(p => new ProductRow(
                 p.Id,
@@ -71,6 +76,9 @@ public sealed class CandidateQueries(AppDbContext db)
                 p.PriceMin,
                 p.PriceMax,
                 p.Unit.Symbol,
+                p.UnitId,
+                p.Unit.UnitGroup,
+                p.Unit.ToBaseFactor,
                 p.MinOrderQty,
                 p.StateId,
                 p.State.Name,
@@ -100,7 +108,9 @@ public sealed class CandidateQueries(AppDbContext db)
                     u.CompanyProfile.State.Name,
                     true,
                     u.CompanyProfile.IsGstinVerified,
-                    u.CreatedAt),
+                    u.CreatedAt,
+                    u.CompanyProfile.Gstin != null,
+                    u.CompanyProfile.DocumentVerificationStatus == DocumentVerificationStatus.Approved),
             })
             .ToListAsync(cancellationToken);
 

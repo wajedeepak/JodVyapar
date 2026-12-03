@@ -142,6 +142,9 @@
   --jv-control-height: 3rem; // inputs and every button (filled, outlined, text), so rows line up
   --jv-control-height-sm: 2.5rem; // compact text actions inside banners, lists and inline text
   --jv-content-width: 60rem; // app pages
+  --jv-landing-width: 72rem; // landing page sections (wider than app pages)
+  --jv-tile-width: 15rem; // product tiles in a sideways-scrolling row (phones), grid column minimum
+  --jv-tile-width-sm: 9.5rem; // category tiles: grid column minimum (2 columns at 360px)
   --jv-prose-width: 45rem; // long-form text
   --jv-card-width: 28rem; // auth card (login)
   --jv-card-width-wide: 38rem; // auth card (register)

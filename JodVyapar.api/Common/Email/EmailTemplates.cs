@@ -99,6 +99,37 @@ public static class EmailTemplates
         return new EmailMessage(to, subject, html, text);
     }
 
+    /// <summary>
+    /// The result of an admin's review of the user's verification documents. Never includes the documents, their
+    /// types or the admin's reason (the user reads the reason on their profile, signed in).
+    /// </summary>
+    public static EmailMessage VerificationReviewed(string to, string fullName, bool approved, string profileUrl)
+    {
+        var subject = approved ? "Your documents are verified" : "Your documents need another look";
+        var headline = approved
+            ? "Good news: we've verified your business documents. Buyers and sellers now see \"Documents verified\" on your listings and deals."
+            : "We couldn't verify the documents you uploaded. Open your profile to see why and upload a different document.";
+
+        var text = $"""
+            Hi {fullName},
+
+            {headline}
+
+            Your profile: {profileUrl}
+
+            JodVyapar
+            """;
+
+        var html = Layout(fullName, $"""
+            <p style="margin:0 0 20px;">{WebUtility.HtmlEncode(headline)}</p>
+            <p style="margin:0;">
+              <a href="{WebUtility.HtmlEncode(profileUrl)}" style="display:inline-block;background:{Primary};color:#ffffff;text-decoration:none;font-weight:600;padding:10px 20px;border-radius:8px;">Open your profile</a>
+            </p>
+            """);
+
+        return new EmailMessage(to, subject, html, text);
+    }
+
     private static EmailMessage CodeEmail(string to, string fullName, string code, int validMinutes, string subject, string intro)
     {
         var expiry = $"This code expires in {validMinutes} minutes and can be used once.";

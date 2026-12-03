@@ -26,6 +26,8 @@ const seller = {
   isEmailVerified: true,
   isGstinVerified: true,
   memberSince: '2026-03-01T00:00:00Z',
+  hasGstin: true,
+  isDocumentsVerified: false,
 };
 
 const productCard: ProductCard = {
@@ -46,7 +48,7 @@ const productCard: ProductCard = {
 };
 
 function result(items: ProductCard[], extra: Partial<SearchResult> = {}): SearchResult {
-  return { items, page: 1, pageSize: 12, totalCount: items.length, ...extra };
+  return { items, page: 1, pageSize: 12, totalCount: items.length, hiddenByUnitCount: 0, ...extra };
 }
 
 describe('search helpers', () => {
@@ -72,6 +74,7 @@ describe('search helpers', () => {
       cityId: 'c1',
       priceMin: null,
       priceMax: null,
+      priceUnitId: null,
       sort: null,
     });
   });

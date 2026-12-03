@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
@@ -49,20 +49,25 @@ export class AppShell {
   protected readonly attention = inject(DealAttention);
 
   constructor() {
-    // The Deals badge: polled every 30 seconds while the tab is visible, for as long as the shell lives.
-    this.attention.start();
+    // The Deals badge: polled every 30 seconds while the tab is visible, only for users who hold Buyer or Seller
+    // (an admin-only account has no deals). Follows role changes, e.g. after adding a role.
+    effect(() => (this.auth.hasMarketplaceRole() ? this.attention.start() : this.attention.stop()));
     inject(DestroyRef).onDestroy(() => this.attention.stop());
   }
 
   /**
-   * Search only in Buying mode (the route is guarded by the held Buyer role). Admin only for users who
-   * hold the Admin role (the route is guarded the same way).
+   * Tabs come from HELD roles. Admin-only: Admin and Profile. Otherwise Home, Search (Buying mode only; the route
+   * is guarded by the held Buyer role), Deals and Profile, plus Admin for users who also hold Admin.
    */
-  protected readonly navItems = computed(() => [
-    HOME_NAV,
-    ...(this.auth.activeMode() === 'Buyer' ? [SEARCH_NAV] : []),
-    DEALS_NAV,
-    PROFILE_NAV,
-    ...(this.auth.hasRole('Admin') ? [ADMIN_NAV] : []),
-  ]);
+  protected readonly navItems = computed(() =>
+    this.auth.isAdminOnly()
+      ? [ADMIN_NAV, PROFILE_NAV]
+      : [
+          HOME_NAV,
+          ...(this.auth.activeMode() === 'Buyer' ? [SEARCH_NAV] : []),
+          DEALS_NAV,
+          PROFILE_NAV,
+          ...(this.auth.hasRole('Admin') ? [ADMIN_NAV] : []),
+        ],
+  );
 }

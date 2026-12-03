@@ -123,7 +123,9 @@ public sealed record ProductDto(
     string Status,
     IReadOnlyList<ProductImageDto> Images,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    bool IsHidden,
+    string? HiddenReason);
 
 /// <summary>A product as buyers see it. Deliberately has nothing that identifies the seller.</summary>
 public sealed record PublicProductDto(

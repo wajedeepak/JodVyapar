@@ -75,6 +75,21 @@ public static class IdentityServiceCollectionExtensions
                     NameClaimType = AuthClaims.Name,
                     RoleClaimType = AuthClaims.Role,
                 };
+
+                // Existing tokens stop working once a user is suspended or deleted (answer cached for 30 seconds,
+                // dropped at once when an admin suspends or reactivates).
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var services = context.HttpContext.RequestServices;
+                        if (context.Principal?.GetUserId() is not { } userId
+                            || await services.GetRequiredService<SuspensionCheck>().IsBlockedAsync(userId, services.GetRequiredService<AppDbContext>(), context.HttpContext.RequestAborted))
+                        {
+                            context.Fail(AccountSuspendedException.Code);
+                        }
+                    },
+                };
             });
 
         // Policies check the roles held (JWT role claims), never the client's active mode.
@@ -85,6 +100,8 @@ public static class IdentityServiceCollectionExtensions
             options.AddPolicy(AuthPolicies.RequireAdmin, policy => policy.RequireRole(AppRoles.Admin));
         });
 
+        services.AddMemoryCache();
+        services.AddSingleton<SuspensionCheck>();
         services.AddScoped<TokenService>();
         services.AddScoped<EmailOtpService>();
         services.AddScoped<AuthService>();

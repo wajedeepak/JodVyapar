@@ -14,6 +14,7 @@ import { ProductService } from '../../core/listings/product.service';
 import { RoleActions } from '../../core/profile/role-actions.service';
 import { SEARCH_QUERY_MAX_LENGTH } from '../../core/search/search.models';
 import { Badge, PageHeader, PrimaryButton } from '../../shared/ui';
+import { DiscoverySections } from '../public/discovery-sections';
 import { HomeDealsSection } from './home-deals-section';
 
 export interface ActionCard {
@@ -68,6 +69,7 @@ function greetingFor(hour: number): string {
     PageHeader,
     PrimaryButton,
     HomeDealsSection,
+    DiscoverySections,
   ],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
@@ -106,7 +108,8 @@ export class HomePage {
           ? "You're in Selling mode. Switch to Buying any time from the top bar or your menu."
           : 'List your products so buyers can find them.';
       default:
-        return 'Your admin account is ready.';
+        // Admin-only accounts never reach Home (marketplaceHomeGuard sends them to /admin).
+        return '';
     }
   });
 

@@ -48,6 +48,9 @@ public sealed partial class FakeEmailSender : IEmailSender
         Assert.Equal(_read.GetOrAdd(email, 0), SentTo(email).Count());
     }
 
+    /// <summary>Every email sent to this address so far, read or not.</summary>
+    public IReadOnlyList<EmailMessage> AllTo(string email) => SentTo(email).ToList();
+
     private IEnumerable<EmailMessage> SentTo(string email) =>
         _sent.Where(m => string.Equals(m.To, email, StringComparison.OrdinalIgnoreCase));
 

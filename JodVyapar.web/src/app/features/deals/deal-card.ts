@@ -6,6 +6,7 @@ import { formatMoney, formatUnitPrice } from '../../core/deals/deal-format';
 import { DealSummary } from '../../core/deals/deal.models';
 import { formatQuantity } from '../../core/listings/listing-format';
 import { DealStatusChip } from '../../shared/ui/deal-status/deal-status-chip';
+import { OutcomeChip } from '../../shared/ui/deal-status/outcome-chip';
 import { TimeLeft } from '../../shared/ui/time-left/time-left';
 
 /**
@@ -15,7 +16,7 @@ import { TimeLeft } from '../../shared/ui/time-left/time-left';
  */
 @Component({
   selector: 'app-deal-card',
-  imports: [RouterLink, MatIcon, DealStatusChip, TimeLeft],
+  imports: [RouterLink, MatIcon, DealStatusChip, OutcomeChip, TimeLeft],
   template: `
     <div class="media" aria-hidden="true">
       @if (deal().product.imageUrl; as url) {
@@ -27,7 +28,12 @@ import { TimeLeft } from '../../shared/ui/time-left/time-left';
     <div class="body">
       <div class="top">
         <span class="number">{{ deal().dealNumber }}</span>
-        <app-deal-status-chip [status]="deal().status" [isMyTurn]="deal().isMyTurn" />
+        <span class="chips">
+          <app-deal-status-chip [status]="deal().status" [isMyTurn]="deal().isMyTurn" />
+          @if (deal().status === 'Finalized') {
+            <app-outcome-chip [outcome]="deal().outcome" />
+          }
+        </span>
       </div>
       <h3 class="title">
         <a class="title-link" [routerLink]="['/deals', deal().id]">{{ deal().product.title }}</a>
@@ -109,6 +115,11 @@ import { TimeLeft } from '../../shared/ui/time-left/time-left';
       align-items: center;
       justify-content: space-between;
       gap: var(--jv-space-2);
+    }
+    .chips {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: var(--jv-space-1);
     }
     .number {
       color: var(--jv-color-text-muted);

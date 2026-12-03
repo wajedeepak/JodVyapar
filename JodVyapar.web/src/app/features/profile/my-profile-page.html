@@ -44,6 +44,8 @@
           [roles]="roles()"
           [isEmailVerified]="p.isEmailVerified"
           [isGstinVerified]="p.company?.isGstinVerified ?? false"
+          [hasGstin]="!!p.company?.gstin"
+          [isDocumentsVerified]="p.company?.documentVerificationStatus === 'Approved'"
         >
           <h2 profileTitle class="name">{{ p.fullName }}</h2>
         </app-profile-header-card>
@@ -96,12 +98,20 @@
 
           <app-profile-section title="Business details">
             <dl class="details">
-              <dt>GSTIN</dt>
+              <dt>Type of business</dt>
+              <dd>
+                @if (businessTypeLabel(); as label) {
+                  {{ label }}
+                } @else {
+                  <span class="not-set">Not added yet</span>
+                }
+              </dd>
+              <dt>GSTIN (optional)</dt>
               <dd>
                 @if (p.company?.gstin; as gstin) {
                   {{ gstin }}
                 } @else {
-                  <span class="not-set">Not added. Adding it helps buyers trust you.</span>
+                  <span class="not-set">Not added. No GST? Verify your business with documents below.</span>
                 }
               </dd>
               <dt>About</dt>
@@ -114,6 +124,10 @@
               </dd>
             </dl>
           </app-profile-section>
+
+          @if (p.company) {
+            <app-verification-card [businessType]="p.company.businessType" />
+          }
 
           @if (auth.activeMode() === 'Seller') {
             <app-profile-section title="My listings">

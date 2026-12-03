@@ -8,8 +8,24 @@ export const DEAL_BUCKETS: readonly { value: DealBucket; label: string }[] = [
   { value: 'needsMyAction', label: 'Needs my action' },
   { value: 'waitingOnThem', label: 'Waiting on them' },
   { value: 'finalized', label: 'Finalized' },
-  { value: 'closed', label: 'Closed' },
+  // The API bucket is still "closed" (declined, cancelled and expired deals).
+  { value: 'closed', label: 'Declined and expired' },
 ];
+
+/** What happened after finalization, as either party reported it. None = "Awaiting outcome". */
+export type DealOutcomeStatus = 'None' | 'Completed' | 'FellThrough';
+
+export const OUTCOME_REASON_MAX_LENGTH = 200;
+
+/** The outcome of a Finalized deal. `canSet`: the viewer may set or change it (either party, last write wins). */
+export interface DealOutcome {
+  status: DealOutcomeStatus;
+  reason: string | null;
+  setBy: DealRole | null;
+  isMine: boolean;
+  setAt: string | null;
+  canSet: boolean;
+}
 
 export const QUALITY_MAX_LENGTH = 200;
 export const NOTE_MAX_LENGTH = 200;
@@ -47,6 +63,10 @@ export interface Counterparty {
   isGstinVerified: boolean;
   memberSince: string;
   contact: ContactDetails | null;
+  /** "GST provided" badge (the number only in `contact`, after finalization). */
+  hasGstin: boolean;
+  /** "Documents verified" badge. */
+  isDocumentsVerified: boolean;
 }
 
 /** pricePerUnit null = "price open" (the buyer asked the seller to quote). */
@@ -86,9 +106,11 @@ export interface DealSummary {
   expiresAt: string | null;
   lastActivityAt: string;
   createdAt: string;
+  /** Finalized deals only; None otherwise. */
+  outcome: DealOutcomeStatus;
 }
 
-export interface DealDetail extends DealSummary {
+export interface DealDetail extends Omit<DealSummary, 'outcome'> {
   deliveryStateName: string;
   deliveryCityName: string;
   /** yyyy-MM-dd */
@@ -101,6 +123,7 @@ export interface DealDetail extends DealSummary {
   agreed: DealTerms | null;
   finalizedAt: string | null;
   closedAt: string | null;
+  outcome: DealOutcome;
 }
 
 export interface QuoteRequest {

@@ -11,6 +11,8 @@
 SET NOCOUNT ON;
 GO
 
+DROP TABLE IF EXISTS dbo.VerificationDocuments;
+DROP TABLE IF EXISTS dbo.AdminAuditLog;
 DROP TABLE IF EXISTS dbo.Reports;
 DROP TABLE IF EXISTS dbo.DealOffers;
 DROP TABLE IF EXISTS dbo.Deals;

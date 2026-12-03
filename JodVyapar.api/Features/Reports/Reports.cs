@@ -34,8 +34,10 @@ public enum ReportReason
 public enum ReportStatus
 {
     Open,
-    Reviewed,
     Dismissed,
+
+    /// <summary>An admin acted on it (hid the product or suspended a user, through those endpoints).</summary>
+    ActionTaken,
 }
 
 /// <summary>A user's report about a product or a deal, for admins to review. Rows are never edited by users.</summary>
@@ -51,6 +53,10 @@ public class Report
     public string? Details { get; set; }
     public ReportStatus Status { get; set; } = ReportStatus.Open;
     public DateTime CreatedAt { get; set; }
+
+    public DateTime? ResolvedAt { get; set; }
+    public Guid? ResolvedByUserId { get; set; }
+    public string? ResolutionNote { get; set; }
 }
 
 internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
@@ -63,6 +69,8 @@ internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         builder.Property(r => r.Reason).HasConversion<string>().HasMaxLength(30).IsUnicode(false);
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
         builder.Property(r => r.Details).HasMaxLength(Report.DetailsMaxLength);
+        builder.Property(r => r.ResolutionNote).HasMaxLength(500);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ResolvedByUserId).OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReporterUserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(r => new { r.ReporterUserId, r.TargetType, r.TargetId }).IsUnique().HasFilter("[Status] = 'Open'")

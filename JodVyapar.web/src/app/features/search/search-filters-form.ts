@@ -5,16 +5,47 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { catchError, of } from 'rxjs';
+import { MatSelectModule } from '@angular/material/select';
+import { catchError, forkJoin, of } from 'rxjs';
 
-import { Category, ReferenceDataService } from '../../core/reference/reference-data.service';
+import { Category, ReferenceDataService, UNIT_GROUP_LABELS, Unit, UnitGroup } from '../../core/reference/reference-data.service';
 import { SearchFilters } from '../../core/search/search.models';
 import { CategoryFields, PrimaryButton, StateCityFields } from '../../shared/ui';
 
 /** The filter part of SearchFilters (text and sort live elsewhere on the page). */
-export type FilterValues = Pick<SearchFilters, 'categoryId' | 'stateId' | 'cityId' | 'priceMin' | 'priceMax'>;
+export type FilterValues = Pick<SearchFilters, 'categoryId' | 'stateId' | 'cityId' | 'priceMin' | 'priceMax' | 'priceUnitId'>;
 
-export const NO_FILTERS: FilterValues = { categoryId: '', stateId: '', cityId: '', priceMin: null, priceMax: null };
+export const NO_FILTERS: FilterValues = { categoryId: '', stateId: '', cityId: '', priceMin: null, priceMax: null, priceUnitId: '' };
+
+/** One block of the "Price per" select: a unit group (Weight, Volume, ...), or a unit that converts to nothing else. */
+export interface UnitOptionGroup {
+  label: string;
+  units: Unit[];
+}
+
+/**
+ * Units grouped for the price unit select, in API order: one group per unit type, then the units with no conversion
+ * (box, carton, set), each on its own. A select allows one choice, so the filter is always in one group.
+ */
+export function unitOptionGroups(units: Unit[]): UnitOptionGroup[] {
+  const groups: UnitOptionGroup[] = [];
+  const byGroup = new Map<UnitGroup, UnitOptionGroup>();
+  const other: Unit[] = [];
+  for (const unit of units) {
+    if (!unit.group) {
+      other.push(unit);
+      continue;
+    }
+    let group = byGroup.get(unit.group);
+    if (!group) {
+      group = { label: UNIT_GROUP_LABELS[unit.group], units: [] };
+      byGroup.set(unit.group, group);
+      groups.push(group);
+    }
+    group.units.push(unit);
+  }
+  return other.length ? [...groups, { label: 'Other (no conversion)', units: other }] : groups;
+}
 
 /** Splits a stored categoryId (a category or a subcategory) into the two selects. */
 export function splitCategory(categories: Category[], categoryId: string): { parent: string; sub: string } {
@@ -46,6 +77,7 @@ function toAmount(value: string): number | null {
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     CategoryFields,
     StateCityFields,
     PrimaryButton,
@@ -64,7 +96,21 @@ function toAmount(value: string): number | null {
         </fieldset>
 
         <fieldset>
-          <legend>Price per unit (₹)</legend>
+          <legend>Price (₹)</legend>
+          <mat-form-field>
+            <mat-label>Price per</mat-label>
+            <mat-select [formControl]="form.controls.priceUnit">
+              <mat-option value="">Any unit (each product's own)</mat-option>
+              @for (group of unitGroups(); track group.label) {
+                <mat-optgroup [label]="group.label">
+                  @for (unit of group.units; track unit.id) {
+                    <mat-option [value]="unit.id">{{ unit.name }} ({{ unit.symbol }})</mat-option>
+                  }
+                </mat-optgroup>
+              }
+            </mat-select>
+            <mat-hint>{{ unitHint() }}</mat-hint>
+          </mat-form-field>
           <div class="price">
             <mat-form-field>
               <mat-label>Min</mat-label>
@@ -158,6 +204,8 @@ export class SearchFiltersForm implements OnInit {
 
   protected readonly ready = signal(false);
   protected readonly rangeError = signal<string | null>(null);
+  protected readonly unitGroups = signal<UnitOptionGroup[]>([]);
+  protected readonly unitHint = signal('');
 
   protected readonly form = new FormGroup({
     parent: new FormControl('', { nonNullable: true }),
@@ -166,6 +214,7 @@ export class SearchFiltersForm implements OnInit {
     city: new FormControl('', { nonNullable: true }),
     priceMin: new FormControl('', { nonNullable: true }),
     priceMax: new FormControl('', { nonNullable: true }),
+    priceUnit: new FormControl('', { nonNullable: true }),
   });
 
   ngOnInit(): void {
@@ -177,18 +226,34 @@ export class SearchFiltersForm implements OnInit {
       priceMax: start.priceMax?.toString() ?? '',
     });
 
-    // The selects keep values set before they load, so resolve the category first.
-    this.referenceData
-      .getCategories()
-      .pipe(
-        catchError(() => of<Category[]>([])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((categories) => {
+    // The selects keep values set before they load, so resolve the category (and the units) first.
+    forkJoin({
+      categories: this.referenceData.getCategories().pipe(catchError(() => of<Category[]>([]))),
+      units: this.referenceData.getUnits().pipe(catchError(() => of<Unit[]>([]))),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ categories, units }) => {
         const { parent, sub } = splitCategory(categories, start.categoryId);
-        this.form.patchValue({ parent, sub });
+        const unitId = units.some((u) => u.id === start.priceUnitId) ? start.priceUnitId : '';
+        this.form.patchValue({ parent, sub, priceUnit: unitId });
+        this.unitGroups.set(unitOptionGroups(units));
+        this.showUnitHint(units, unitId);
+        this.form.controls.priceUnit.valueChanges
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((id) => this.showUnitHint(units, id));
         this.ready.set(true);
       });
+  }
+
+  private showUnitHint(units: Unit[], unitId: string): void {
+    const unit = units.find((u) => u.id === unitId);
+    this.unitHint.set(
+      !unit
+        ? 'Prices are compared in each product’s own unit.'
+        : unit.group
+          ? `Prices in other ${UNIT_GROUP_LABELS[unit.group].toLowerCase()} units are converted to ₹ per ${unit.symbol}.`
+          : `Only products sold per ${unit.symbol} are shown.`,
+    );
   }
 
   protected submit(): void {
@@ -207,6 +272,7 @@ export class SearchFiltersForm implements OnInit {
       cityId: value.state ? value.city : '',
       priceMin,
       priceMax,
+      priceUnitId: value.priceUnit,
     });
   }
 

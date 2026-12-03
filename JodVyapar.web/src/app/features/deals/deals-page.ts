@@ -20,15 +20,15 @@ const PAGE_SIZE = 12;
 const EMPTY: Record<DealBucket, { icon: string; title: string; message: string }> = {
   needsMyAction: { icon: 'task_alt', title: 'Nothing needs you right now', message: "When a buyer or seller sends you an offer, it'll be here." },
   waitingOnThem: { icon: 'hourglass_empty', title: 'Not waiting on anyone', message: 'Deals where the other party has to reply will be here.' },
-  finalized: { icon: 'handshake', title: 'No finalized deals yet', message: "When an offer is accepted, the deal and the other party's contact details will be here." },
-  closed: { icon: 'inventory', title: 'No closed deals', message: 'Declined, cancelled and expired deals will be here.' },
+  finalized: { icon: 'handshake', title: 'No finalized deals yet', message: "When an offer is accepted, the deal, the other party's contact details and its outcome will be here." },
+  closed: { icon: 'inventory', title: 'No declined or expired deals', message: 'Declined, cancelled and expired deals will be here.' },
 };
 
 type Load = { bucket: DealBucket; pageSize: number; append: boolean };
 type Outcome = { load: Load; result: PagedResult<DealSummary> } | { load: Load; error: string };
 
 /**
- * /deals: the user's deals in four segments (Needs my action, Waiting on them, Finalized, Closed), kept
+ * /deals: the user's deals in four segments (Needs my action, Waiting on them, Finalized, Declined and expired), kept
  * in the URL (?bucket=). Refreshes every 30 seconds while the tab is visible, keeping what's loaded.
  */
 @Component({

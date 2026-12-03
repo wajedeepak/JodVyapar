@@ -78,10 +78,24 @@ describe('AppShell', () => {
 
   it('adds Admin only for users who hold the Admin role', () => {
     expect(setup(['Buyer', 'Seller']).labels('.tab-bar a')).not.toContain('Admin');
-    TestBed.resetTestingModule();
-    const admin = setup(['Admin']);
-    expect(admin.labels('.tab-bar a')).toContain('Admin');
-    expect(admin.labels('.top-nav a')).toContain('Admin');
+  });
+
+  it('gives Admin-only users just Admin and Profile, with no switcher and no deal polling', () => {
+    const { el, labels } = setup(['Admin']);
+    expect(labels('.top-nav a')).toEqual(['Admin', 'Profile']);
+    expect(labels('.tab-bar a')).toEqual(['Admin', 'Profile']);
+    expect(el.querySelector('.top-mode mat-button-toggle-group')).toBeNull();
+    TestBed.inject(HttpTestingController).expectNone((r) => r.url.endsWith('/deals/attention-count'));
+  });
+
+  it('gives Admin + Seller users the Seller tabs plus Admin', () => {
+    const { labels } = setup(['Admin', 'Seller']);
+    expect(labels('.tab-bar a')).toEqual(['Home', 'Deals', 'Profile', 'Admin']);
+  });
+
+  it('gives Admin + Buyer users the Buyer tabs plus Admin', () => {
+    const { labels } = setup(['Admin', 'Buyer']);
+    expect(labels('.top-nav a')).toEqual(['Home', 'Search', 'Deals', 'Profile', 'Admin']);
   });
 
   it('shows the mode switcher only for Buyer + Seller users', () => {

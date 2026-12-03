@@ -66,14 +66,17 @@
         </app-form-section>
 
         <app-form-section title="Business details" description="Optional, but they help others trust your business.">
-          <app-text-field
-            [control]="form.controls.gstin"
-            label="GSTIN"
-            autocomplete="off"
-            [maxlength]="15"
-            hint="15 characters, for example 27ABCDE1234F1Z5."
-            [errorMessages]="messages['gstin']"
-          />
+          <div class="jv-grid-2">
+            <app-business-type-field [control]="form.controls.businessType" />
+            <app-text-field
+              [control]="form.controls.gstin"
+              label="GSTIN (optional)"
+              autocomplete="off"
+              [maxlength]="15"
+              hint="15 characters, for example 27ABCDE1234F1Z5. No GST? Verify with documents on your profile."
+              [errorMessages]="messages['gstin']"
+            />
+          </div>
           @if (gstinWillNeedVerifying()) {
             <app-alert-banner type="warning">Your GSTIN is verified. If you change it, it will show as not verified.</app-alert-banner>
           }

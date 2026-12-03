@@ -17,6 +17,17 @@ public enum DealStatus
     Expired,
 }
 
+/// <summary>
+/// What happened after a deal was finalized, as reported by either party (last write wins). Only a Finalized
+/// deal has anything but None. The deal's Status never changes because of it.
+/// </summary>
+public enum DealOutcome
+{
+    None,
+    Completed,
+    FellThrough,
+}
+
 /// <summary>Only the latest offer of an Open deal is Pending; every earlier one is Superseded.</summary>
 public enum OfferStatus
 {
@@ -88,6 +99,21 @@ public class Deal : AuditableEntity
     /// <summary>When the deal was declined, cancelled or expired.</summary>
     public DateTime? ClosedAt { get; set; }
 
+    /// <summary>Set when JodVyapar closes the deal (e.g. a party was suspended). Never contains identities.</summary>
+    public string? CloseReason { get; set; }
+
+    // ---- Outcome (Finalized deals only) ----
+    public DealOutcome Outcome { get; set; } = DealOutcome.None;
+
+    /// <summary>Required for FellThrough, optional for Completed (max 200, passes ContactInfoFilter).</summary>
+    public string? OutcomeReason { get; set; }
+
+    public Guid? OutcomeSetByUserId { get; set; }
+    public DateTime? OutcomeSetAt { get; set; }
+
+    /// <summary>When the one "Did this deal go through?" reminder was sent (see DealOutcomeReminderJob).</summary>
+    public DateTime? OutcomeReminderSentAt { get; set; }
+
     public List<DealOffer> Offers { get; set; } = [];
 
     public bool IsMember(Guid userId) => userId == BuyerUserId || userId == SellerUserId;
@@ -144,16 +170,23 @@ internal sealed class DealConfiguration : IEntityTypeConfiguration<Deal>
         builder.Property(d => d.AgreedPrice).HasPrecision(12, 2);
         builder.Property(d => d.AgreedQuality).HasMaxLength(DealRules.QualityMaxLength);
         builder.Property(d => d.Version).IsConcurrencyToken();
+        builder.Property(d => d.CloseReason).HasMaxLength(200);
+        builder.Property(d => d.Outcome).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+        builder.Property(d => d.OutcomeReason).HasMaxLength(DealRules.OutcomeReasonMaxLength);
 
         builder.HasOne<Product>().WithMany().HasForeignKey(d => d.ProductId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.BuyerUserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.SellerUserId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.OutcomeSetByUserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(d => d.DeliveryState).WithMany().HasForeignKey(d => d.DeliveryStateId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(d => d.DeliveryCity).WithMany().HasForeignKey(d => d.DeliveryCityId).OnDelete(DeleteBehavior.NoAction);
 
         builder.HasIndex(d => new { d.BuyerUserId, d.Status });
         builder.HasIndex(d => new { d.SellerUserId, d.Status });
         builder.HasIndex(d => new { d.ProductId, d.BuyerUserId, d.Status });
+        builder.HasIndex(d => d.CreatedAt);
+        builder.HasIndex(d => d.FinalizedAt).HasFilter("[FinalizedAt] IS NOT NULL");
+        builder.HasIndex(d => new { d.ClosedAt, d.Status }).HasFilter("[ClosedAt] IS NOT NULL");
         builder.HasIndex(d => new { d.ProductId, d.BuyerUserId }).IsUnique().HasFilter("[Status] = 'Open'")
             .HasDatabaseName("UX_Deals_ProductId_BuyerUserId_Open");
     }

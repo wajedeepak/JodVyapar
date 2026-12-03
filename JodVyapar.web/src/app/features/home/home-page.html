@@ -39,19 +39,9 @@
     <app-home-deals-section />
   }
 
-  @if (!auth.activeMode()) {
-    <!-- Admin-only account: no marketplace role yet. -->
-    <section class="prompt" aria-labelledby="admin-heading">
-      <mat-icon class="prompt-icon" aria-hidden="true">admin_panel_settings</mat-icon>
-      <div class="prompt-text">
-        <h2 id="admin-heading">Admin account</h2>
-        <p>Admin tools are on their way. To buy or sell as well, add your company details, then add a role.</p>
-      </div>
-      <div class="prompt-actions">
-        <a mat-flat-button routerLink="/admin">Open admin</a>
-        <a mat-stroked-button routerLink="/profile">Go to profile</a>
-      </div>
-    </section>
+  @if (auth.activeMode()) {
+    <!-- The same discovery as the landing page, for buyers and sellers alike (own products left out by the API). -->
+    <app-discovery-sections order="home" />
   }
 
   @if (prompt(); as p) {

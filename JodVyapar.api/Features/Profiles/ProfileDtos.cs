@@ -24,6 +24,9 @@ public sealed class UpdateProfileRequest
     /// <summary>Optional, max 500 characters.</summary>
     public string? About { get => _about; init => _about = NullIfBlank(value); }
 
+    /// <summary>Farmer, Individual, Company or Other. Null leaves the stored value as it is.</summary>
+    public string? BusinessType { get; init; }
+
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
@@ -55,7 +58,10 @@ public sealed record MyCompanyDto(
     string? Gstin,
     string? About,
     bool IsMobileVerified,
-    bool IsGstinVerified);
+    bool IsGstinVerified,
+    string? BusinessType,
+    /// <summary>None, Pending, Approved or Rejected (details at GET /profile/me/documents).</summary>
+    string DocumentVerificationStatus);
 
 /// <summary>Machine-readable "code" values added to ProblemDetails responses by the profile endpoints.</summary>
 public static class ProfileErrorCodes

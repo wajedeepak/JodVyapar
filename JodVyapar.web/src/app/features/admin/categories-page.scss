@@ -1,0 +1,67 @@
+.tree,
+.children {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree {
+  gap: var(--jv-space-3);
+}
+
+.children {
+  padding-left: var(--jv-space-4);
+  border-left: var(--jv-border-width-strong) solid var(--jv-color-border);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jv-space-2);
+  padding: var(--jv-space-1) 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jv-space-1) var(--jv-space-2);
+  min-width: 0;
+
+  h2 {
+    font-size: var(--jv-font-size-md);
+  }
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jv-space-1);
+}
+
+.inactive .name {
+  color: var(--jv-color-text-muted);
+}
+
+.name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--jv-space-2);
+  width: 100%;
+
+  mat-form-field {
+    flex: 1 1 calc(var(--jv-space-16) * 3);
+  }
+}
+
+.error {
+  flex-basis: 100%;
+  color: var(--jv-color-error);
+  font-size: var(--jv-font-size-sm);
+}

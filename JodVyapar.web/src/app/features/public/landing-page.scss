@@ -1,0 +1,207 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+// ---- Hero (brand blue) ----
+.hero {
+  background: var(--jv-gradient-brand);
+  color: var(--jv-color-text-inverse);
+}
+
+.hero-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-4);
+  max-width: var(--jv-landing-width);
+  margin: 0 auto;
+  padding: var(--jv-space-10) var(--jv-space-4) var(--jv-space-12);
+
+  @include bp.up(sm) {
+    padding: var(--jv-space-16) var(--jv-space-6);
+  }
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--jv-color-on-brand-muted);
+  font-size: var(--jv-font-size-sm);
+  font-weight: var(--jv-font-weight-semibold);
+  letter-spacing: var(--jv-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+h1 {
+  max-width: var(--jv-prose-width);
+  margin: 0;
+  color: var(--jv-color-text-inverse);
+  font-size: var(--jv-font-size-3xl);
+  line-height: var(--jv-line-height-tight);
+  letter-spacing: var(--jv-letter-spacing-tight);
+
+  @include bp.up(md) {
+    font-size: var(--jv-font-size-4xl);
+  }
+}
+
+.lead {
+  max-width: var(--jv-prose-width);
+  margin: 0;
+  color: var(--jv-color-on-brand-muted);
+  font-size: var(--jv-font-size-lg);
+  line-height: var(--jv-line-height-normal);
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-2);
+  max-width: var(--jv-prose-width);
+  padding: var(--jv-space-2);
+  border-radius: var(--jv-radius-xl);
+  background: var(--jv-color-surface);
+  box-shadow: var(--jv-shadow-lg);
+
+  @include bp.up(sm) {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.search-field {
+  flex: 1;
+}
+
+.search-button {
+  flex: none;
+}
+
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jv-space-3);
+}
+
+.hero .cta-primary {
+  --mat-button-filled-container-color: var(--jv-color-surface);
+  --mat-button-filled-label-text-color: var(--jv-color-primary);
+}
+
+.hero .cta-secondary {
+  --mat-button-outlined-label-text-color: var(--jv-color-text-inverse);
+  --mat-button-outlined-outline-color: var(--jv-color-on-brand-border);
+}
+
+// ---- Sections ----
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-12);
+  max-width: var(--jv-landing-width);
+  margin: 0 auto;
+  padding: var(--jv-space-10) var(--jv-space-4) var(--jv-space-12);
+
+  @include bp.up(sm) {
+    padding: var(--jv-space-12) var(--jv-space-6) var(--jv-space-16);
+  }
+}
+
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jv-space-4);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.steps,
+.trust {
+  display: grid;
+  gap: var(--jv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include bp.up(sm) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.step,
+.trust-point {
+  padding: var(--jv-space-5);
+  border: var(--jv-border-width) solid var(--jv-color-border);
+  border-radius: var(--jv-radius-lg);
+  background: var(--jv-color-surface-muted);
+
+  h3 {
+    margin: var(--jv-space-3) 0 var(--jv-space-1);
+    font-size: var(--jv-font-size-lg);
+  }
+
+  p {
+    margin: 0;
+    color: var(--jv-color-text-muted);
+    line-height: var(--jv-line-height-normal);
+  }
+}
+
+.step-number {
+  color: var(--jv-color-primary);
+}
+
+.step-icon,
+.trust-icon {
+  display: grid;
+  place-items: center;
+  width: var(--jv-control-height);
+  height: var(--jv-control-height);
+  border-radius: var(--jv-radius-md);
+  background: var(--jv-color-primary-soft);
+  color: var(--jv-color-primary);
+}
+
+.trust-point h3 {
+  margin-top: var(--jv-space-3);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--jv-space-2);
+  margin: 0;
+  color: var(--jv-color-text-muted);
+
+  mat-icon {
+    flex: none;
+    color: var(--jv-color-primary);
+  }
+}
+
+.final {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--jv-space-3);
+  padding: var(--jv-space-8) var(--jv-space-6);
+  border: var(--jv-border-width) solid var(--jv-color-primary-border);
+  border-radius: var(--jv-radius-xl);
+  background: var(--jv-color-primary-soft);
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  @include bp.up(sm) {
+    align-items: center;
+    text-align: center;
+  }
+}
+
+.signin {
+  color: var(--jv-color-text-muted);
+}

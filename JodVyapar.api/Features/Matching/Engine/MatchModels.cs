@@ -1,3 +1,5 @@
+using JodVyapar.Api.Features.Reference;
+
 namespace JodVyapar.Api.Features.Matching.Engine;
 
 public enum MatchLabel
@@ -29,6 +31,12 @@ public abstract record MatchSubject
 
     /// <summary>Search: the buyer's budget range. Product: its price range.</summary>
     public PriceRange? Price { get; init; }
+
+    /// <summary>
+    /// The unit <see cref="Price"/> is per. Search: the buyer's chosen price unit, or null (then the budget is read
+    /// as per the product's own unit, as before units existed). Product: its unit.
+    /// </summary>
+    public UnitScale? PriceUnit { get; init; }
 }
 
 /// <summary>A buyer's product search: the typed text and filters.</summary>

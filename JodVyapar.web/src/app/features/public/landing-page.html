@@ -1,0 +1,74 @@
+<section class="hero" aria-labelledby="hero-heading">
+  <div class="hero-inner">
+    <p class="eyebrow">B2B marketplace for India</p>
+    <h1 id="hero-heading">Buy and sell across India with verified businesses</h1>
+    <p class="lead">
+      Find suppliers for yarn, spices, packaging, machinery and more. Request a quote, agree the price, and only then
+      share contact details.
+    </p>
+
+    <form class="search" role="search" aria-label="Search products" (submit)="search($event)" novalidate>
+      <mat-form-field class="search-field" subscriptSizing="dynamic">
+        <mat-label>Search a product or category</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input matInput type="search" enterkeyhint="search" autocomplete="off" [maxlength]="maxLength" [formControl]="text" />
+      </mat-form-field>
+      <button mat-flat-button type="submit" class="search-button">Search</button>
+    </form>
+
+    <div class="ctas">
+      <a mat-flat-button class="cta-primary" routerLink="/auth/register" [queryParams]="{ role: 'Buyer' }">
+        <mat-icon aria-hidden="true">shopping_bag</mat-icon>Start buying
+      </a>
+      <a mat-stroked-button class="cta-secondary" routerLink="/auth/register" [queryParams]="{ role: 'Seller' }">
+        <mat-icon aria-hidden="true">storefront</mat-icon>Start selling
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <app-discovery-sections order="landing" />
+
+  <section class="band" aria-labelledby="how-heading">
+    <h2 id="how-heading">How it works</h2>
+    <ol class="steps">
+      @for (step of steps; track step.title; let i = $index) {
+        <li class="step">
+          <span class="step-icon" aria-hidden="true"><mat-icon>{{ step.icon }}</mat-icon></span>
+          <h3><span class="step-number">{{ i + 1 }}.</span> {{ step.title }}</h3>
+          <p>{{ step.text }}</p>
+        </li>
+      }
+    </ol>
+    <p class="note">
+      <mat-icon aria-hidden="true">lock</mat-icon>
+      Contact details are shared only after both sides agree the deal.
+    </p>
+  </section>
+
+  <section class="band" aria-labelledby="trust-heading">
+    <h2 id="trust-heading">Why JodVyapar</h2>
+    <ul class="trust">
+      @for (point of trustPoints; track point.title) {
+        <li class="trust-point">
+          <span class="trust-icon" aria-hidden="true"><mat-icon>{{ point.icon }}</mat-icon></span>
+          <div>
+            <h3>{{ point.title }}</h3>
+            <p>{{ point.text }}</p>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="final" aria-labelledby="final-heading">
+    <h2 id="final-heading">Ready to trade?</h2>
+    <p>Create a free account in two minutes. Buy, sell, or both.</p>
+    <div class="ctas">
+      <a mat-flat-button class="cta-primary" routerLink="/auth/register" [queryParams]="{ role: 'Buyer' }">Start buying</a>
+      <a mat-stroked-button class="cta-secondary" routerLink="/auth/register" [queryParams]="{ role: 'Seller' }">Start selling</a>
+    </div>
+    <p class="signin">Already registered? <a routerLink="/auth/login">Sign in</a></p>
+  </section>
+</div>

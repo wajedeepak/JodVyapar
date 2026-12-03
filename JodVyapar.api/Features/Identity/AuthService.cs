@@ -69,6 +69,8 @@ public sealed class AuthService(
             StateId = request.StateId!.Value,
             CityId = request.CityId!.Value,
             Mobile = request.Mobile.Trim(),
+            BusinessType = BusinessTypes.Parse(request.BusinessType),
+            Gstin = string.IsNullOrWhiteSpace(request.Gstin) ? null : request.Gstin.Trim().ToUpperInvariant(),
         });
         await db.SaveChangesAsync(cancellationToken);
 
@@ -85,6 +87,8 @@ public sealed class AuthService(
         var user = await FindActiveUserAsync(request.Email);
         if (user is null)
         {
+            // No user id to log, and the email itself is never logged.
+            logger.LogInformation("Password login failed: no active account for that email");
             return new LoginResult(LoginStatus.InvalidCredentials);
         }
 
@@ -98,6 +102,8 @@ public sealed class AuthService(
 
         if (!result.Succeeded)
         {
+            logger.LogInformation("Password login failed for user {UserId}: wrong password ({FailedCount} of {MaxAttempts} before lockout)",
+                user.Id, await userManager.GetAccessFailedCountAsync(user), userManager.Options.Lockout.MaxFailedAccessAttempts);
             return new LoginResult(LoginStatus.InvalidCredentials);
         }
 
@@ -300,6 +306,14 @@ public sealed class AuthService(
     /// </summary>
     public async Task<AuthResponse> CreateAuthResponseAsync(ApplicationUser user, CancellationToken cancellationToken)
     {
+        // The single place tokens are issued: a suspended account never gets one. Only reached after the
+        // password or code was proven, so this never tells a stranger anything.
+        if (user.IsSuspended)
+        {
+            logger.LogInformation("Token refused for suspended user {UserId}", user.Id);
+            throw new AccountSuspendedException(user.Id);
+        }
+
         var roles = await userManager.GetRolesAsync(user);
         var companyName = await db.Set<CompanyProfile>()
             .Where(p => p.UserId == user.Id)

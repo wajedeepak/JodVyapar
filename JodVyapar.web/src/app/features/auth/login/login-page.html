@@ -93,5 +93,5 @@
     }
   </form>
 
-  <p class="jv-form-footer">New to JodVyapar? <a routerLink="/auth/register">Create an account</a></p>
+  <p class="jv-form-footer">New to JodVyapar? <a routerLink="/auth/register" [queryParams]="{ returnUrl: returnUrl() || null }">Create an account</a></p>
 </app-auth-layout>

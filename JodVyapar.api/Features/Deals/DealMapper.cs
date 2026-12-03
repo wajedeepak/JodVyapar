@@ -17,7 +17,9 @@ public sealed record DealParty(
     string StateName,
     bool IsEmailVerified,
     bool IsGstinVerified,
-    DateTime MemberSince);
+    DateTime MemberSince,
+    bool HasGstin,
+    bool IsDocumentsVerified);
 
 /// <summary>
 /// Deal entities to member DTOs. The one place that decides what a member learns about the other party:
@@ -51,7 +53,9 @@ public sealed class DealMapper(AppDbContext db, IOptions<DealOptions> options)
                 u.CompanyProfile != null ? u.CompanyProfile.State.Name : "",
                 u.EmailConfirmed,
                 u.CompanyProfile != null && u.CompanyProfile.IsGstinVerified,
-                u.CreatedAt))
+                u.CreatedAt,
+                u.CompanyProfile != null && u.CompanyProfile.Gstin != null,
+                u.CompanyProfile != null && u.CompanyProfile.DocumentVerificationStatus == Identity.DocumentVerificationStatus.Approved))
             .ToListAsync(cancellationToken);
         return parties.ToDictionary(p => p.UserId);
     }
@@ -69,7 +73,9 @@ public sealed class DealMapper(AppDbContext db, IOptions<DealOptions> options)
         other.IsEmailVerified,
         other.IsGstinVerified,
         other.MemberSince,
-        deal.Status == DealStatus.Finalized ? Contact(other) : null);
+        deal.Status == DealStatus.Finalized ? Contact(other) : null,
+        other.HasGstin,
+        other.IsDocumentsVerified);
 
     public static DealProductDto Product(Deal deal) => new(
         deal.ProductId,
@@ -109,7 +115,16 @@ public sealed class DealMapper(AppDbContext db, IOptions<DealOptions> options)
         deal.TurnUserId == viewerId,
         DealRules.PendingOffer(deal)?.ExpiresAt,
         deal.LastActivityAt,
-        deal.CreatedAt);
+        deal.CreatedAt,
+        deal.Outcome.ToString());
+
+    public static DealOutcomeDto Outcome(Deal deal, Guid viewerId) => new(
+        deal.Outcome.ToString(),
+        deal.OutcomeReason,
+        deal.OutcomeSetByUserId is { } setBy ? RoleOf(deal, setBy) : null,
+        deal.OutcomeSetByUserId == viewerId,
+        deal.OutcomeSetAt,
+        deal.Status == DealStatus.Finalized);
 
     public DealDetailDto ToDetail(Deal deal, Guid viewerId, DealParty other, DateTime now) => new(
         deal.Id,
@@ -132,5 +147,7 @@ public sealed class DealMapper(AppDbContext db, IOptions<DealOptions> options)
         deal.FinalizedAt,
         deal.ClosedAt,
         deal.LastActivityAt,
-        deal.CreatedAt);
+        deal.CreatedAt,
+        deal.CloseReason,
+        Outcome(deal, viewerId));
 }

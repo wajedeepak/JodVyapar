@@ -28,8 +28,16 @@ public sealed class DealNotifier(AppDbContext db, EmailQueue emails, IOptions<Ap
     public Task CancelledAsync(Deal deal, CancellationToken cancellationToken) =>
         SendAsync(deal, Both(deal), $"Deal {deal.DealNumber} cancelled", "The deal was cancelled and is now closed.", cancellationToken);
 
+    /// <summary>JodVyapar closed the deal (the other party's account was suspended). Only the remaining party is told, with no reason that identifies anyone.</summary>
+    public Task ClosedByJodVyaparAsync(Deal deal, Guid recipientId, CancellationToken cancellationToken) =>
+        SendAsync(deal, [recipientId], $"Deal {deal.DealNumber} closed", "JodVyapar has closed this deal, so it can't continue. You can request a quote on other products any time.", cancellationToken);
+
     public Task ExpiredAsync(Deal deal, CancellationToken cancellationToken) =>
         SendAsync(deal, Both(deal), $"Deal {deal.DealNumber} expired", "The latest offer wasn't answered in time, so the deal has expired.", cancellationToken);
+
+    /// <summary>One reminder, a week after finalization when neither party has reported the outcome.</summary>
+    public Task OutcomeReminderAsync(Deal deal, CancellationToken cancellationToken) =>
+        SendAsync(deal, Both(deal), $"Did deal {deal.DealNumber} go through?", "Did this deal go through? Open the deal and mark it as completed or fell through. Either of you can update it.", cancellationToken);
 
     private static Guid[] Both(Deal deal) => [deal.BuyerUserId, deal.SellerUserId];
 

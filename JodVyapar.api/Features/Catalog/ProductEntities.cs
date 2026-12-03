@@ -43,6 +43,17 @@ public class Product : AuditableEntity, ISoftDeletable
 
     public ProductStatus Status { get; set; } = ProductStatus.Active;
 
+    /// <summary>
+    /// Set while an admin has hidden the product (moderation). Separate from the seller's Status, so pausing
+    /// and re-activating can't undo it. Hidden products are out of search, product pages and new quote
+    /// requests; the owner still sees them, with the reason.
+    /// </summary>
+    public DateTime? HiddenAt { get; set; }
+    public string? HiddenReason { get; set; }
+    public Guid? HiddenByUserId { get; set; }
+
+    public bool IsHidden => HiddenAt is not null;
+
     public List<ProductImage> Images { get; set; } = [];
 
     public bool IsDeleted { get; set; }
@@ -74,6 +85,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.MinOrderQty).HasPrecision(12, 2);
         builder.Property(p => p.Keywords).HasMaxLength(500);
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+        builder.Property(p => p.HiddenReason).HasMaxLength(200);
+        builder.Ignore(p => p.IsHidden);
 
         builder.HasIndex(p => new { p.CategoryId, p.Status });
         builder.HasIndex(p => new { p.StateId, p.CityId });
@@ -81,6 +94,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => new { p.Status, p.CreatedAt });
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(p => p.SellerUserId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(p => p.HiddenByUserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(p => p.Category).WithMany().HasForeignKey(p => p.CategoryId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(p => p.Unit).WithMany().HasForeignKey(p => p.UnitId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne(p => p.State).WithMany().HasForeignKey(p => p.StateId).OnDelete(DeleteBehavior.NoAction);

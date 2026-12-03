@@ -1,0 +1,116 @@
+<div class="page">
+  <app-page-header title="Categories" subtitle="Two levels. Products must use a subcategory. Deactivate instead of deleting.">
+    @if (status() === 'ready') {
+      <div pageHeaderActions>
+        <button mat-flat-button type="button" (click)="startAdd(null)"><mat-icon aria-hidden="true">add</mat-icon>Add category</button>
+      </div>
+    }
+  </app-page-header>
+
+  <ng-template #nameForm let-label="label">
+    <form class="name-form" (submit)="save($event)" novalidate>
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>{{ label }}</mat-label>
+        <input matInput maxlength="100" [formControl]="nameControl" />
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="busy()">Save</button>
+      <button mat-button type="button" (click)="cancel()">Cancel</button>
+      @if (formError(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+    </form>
+  </ng-template>
+
+  @switch (status()) {
+    @case ('loading') {
+      <div aria-busy="true"><span class="jv-sr-only" role="status">Loading categories…</span><app-skeleton shape="block" /><app-skeleton shape="block" /></div>
+    }
+    @case ('error') {
+      <app-alert-banner type="error" title="Couldn't load the categories">
+        <p>{{ loadError() }}</p>
+        <button mat-button type="button" class="jv-banner-action" (click)="load()">Retry</button>
+      </app-alert-banner>
+    }
+    @case ('ready') {
+      @if (adding() === 'root') {
+        <div class="panel">
+          <ng-container *ngTemplateOutlet="nameForm; context: { label: 'New top-level category' }" />
+        </div>
+      }
+
+      <ul class="tree" aria-label="Categories">
+        @for (parent of tree(); track parent.id; let i = $index) {
+          <li class="parent panel" [class.inactive]="!parent.isActive">
+            <div class="row">
+              @if (editing() === parent.id) {
+                <ng-container *ngTemplateOutlet="nameForm; context: { label: 'Name' }" />
+              } @else {
+                <div class="name">
+                  <h2>{{ parent.name }}</h2>
+                  <span class="muted small">{{ parent.activeProductCount }} active of {{ parent.productCount }} products</span>
+                  @if (!parent.isActive) {
+                    <app-badge>Inactive</app-badge>
+                  }
+                </div>
+                <div class="row-actions">
+                  <button mat-icon-button type="button" [disabled]="busy() || i === 0" [attr.aria-label]="'Move ' + parent.name + ' up'" (click)="move(tree(), i, -1, null)">
+                    <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                  </button>
+                  <button mat-icon-button type="button" [disabled]="busy() || i === tree().length - 1" [attr.aria-label]="'Move ' + parent.name + ' down'" (click)="move(tree(), i, 1, null)">
+                    <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                  </button>
+                  <button mat-button type="button" (click)="startRename(parent)">Rename</button>
+                  <button mat-button type="button" [class.danger]="parent.isActive" [disabled]="busy()" (click)="toggleActive(parent)">
+                    {{ parent.isActive ? 'Deactivate' : 'Activate' }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            <ul class="children" [attr.aria-label]="'Subcategories of ' + parent.name">
+              @for (child of parent.children; track child.id; let j = $index) {
+                <li class="row" [class.inactive]="!child.isActive">
+                  @if (editing() === child.id) {
+                    <ng-container *ngTemplateOutlet="nameForm; context: { label: 'Name' }" />
+                  } @else {
+                    <div class="name">
+                      <span>{{ child.name }}</span>
+                      <span class="muted small">{{ child.activeProductCount }} active of {{ child.productCount }}</span>
+                      @if (!child.isActive) {
+                        <app-badge>Inactive</app-badge>
+                      }
+                    </div>
+                    <div class="row-actions">
+                      <button mat-icon-button type="button" [disabled]="busy() || j === 0" [attr.aria-label]="'Move ' + child.name + ' up'" (click)="move(parent.children, j, -1, parent.id)">
+                        <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+                      </button>
+                      <button mat-icon-button type="button" [disabled]="busy() || j === parent.children.length - 1" [attr.aria-label]="'Move ' + child.name + ' down'" (click)="move(parent.children, j, 1, parent.id)">
+                        <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                      </button>
+                      <button mat-button type="button" (click)="startRename(child)">Rename</button>
+                      <button mat-button type="button" [class.danger]="child.isActive" [disabled]="busy()" (click)="toggleActive(child)">
+                        {{ child.isActive ? 'Deactivate' : 'Activate' }}
+                      </button>
+                    </div>
+                  }
+                </li>
+              } @empty {
+                <li class="muted small">No subcategories yet.</li>
+              }
+            </ul>
+
+            @if (adding() === parent.id) {
+              <ng-container *ngTemplateOutlet="nameForm; context: { label: 'New subcategory of ' + parent.name }" />
+            } @else {
+              <div>
+                <button mat-button type="button" (click)="startAdd(parent.id)"><mat-icon aria-hidden="true">add</mat-icon>Add subcategory</button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="muted">No categories yet.</li>
+        }
+      </ul>
+    }
+  }
+</div>

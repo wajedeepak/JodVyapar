@@ -26,7 +26,7 @@ public sealed class ProductTests(ApiFactory factory)
     {
         var units = await _client.GetFromJsonAsync<List<UnitDto>>("/api/v1/reference/units");
 
-        Assert.Equal(14, units!.Count);
+        Assert.Equal(15, units!.Count);
         Assert.Equal("kg", units[0].Symbol);
     }
 

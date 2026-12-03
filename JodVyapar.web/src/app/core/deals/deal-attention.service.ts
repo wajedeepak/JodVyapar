@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, runInInjectionContext, signal } from '@angular/core';
 import { Subscription, catchError, of } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
@@ -14,17 +14,18 @@ import { DealsService } from './deals.service';
 export class DealAttention {
   private readonly deals = inject(DealsService);
   private readonly auth = inject(AuthService);
+  private readonly injector = inject(Injector);
   private polling: Subscription | null = null;
 
   readonly count = signal(0);
 
-  /** Starts polling once (safe to call again). Call in an injection context (the app shell constructor). */
+  /** Starts polling once (safe to call again). The app shell starts it for Buyer/Seller holders only. */
   start(): void {
     if (this.polling) {
       return;
     }
     this.refresh();
-    this.polling = pollWhileVisible().subscribe(() => this.refresh());
+    this.polling = runInInjectionContext(this.injector, () => pollWhileVisible()).subscribe(() => this.refresh());
   }
 
   stop(): void {

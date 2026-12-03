@@ -16,7 +16,7 @@ export function searchParams(filters: SearchFilters, page: number, pageSize = SE
   if (filters.q.trim()) {
     params = params.set('q', filters.q.trim());
   }
-  for (const key of ['categoryId', 'stateId', 'cityId'] as const) {
+  for (const key of ['categoryId', 'stateId', 'cityId', 'priceUnitId'] as const) {
     if (filters[key]) {
       params = params.set(key, filters[key]);
     }

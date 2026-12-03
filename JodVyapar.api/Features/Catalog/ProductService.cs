@@ -43,7 +43,9 @@ public sealed class ProductService(
         p.Status.ToString(),
         p.Images.OrderBy(i => i.SortOrder).Select(i => new ProductImageDto(i.Id, MediaUrls.ProductImage(i.Id), i.SortOrder)).ToList(),
         p.CreatedAt,
-        p.UpdatedAt);
+        p.UpdatedAt,
+        p.HiddenAt != null,
+        p.HiddenReason);
 
     /// <summary>The public view of a product, for the product page opened from search. No seller identity.</summary>
     internal static readonly Expression<Func<Product, PublicProductDto>> ToPublicDto = p => new PublicProductDto(
@@ -102,7 +104,7 @@ public sealed class ProductService(
 
         var stateId = request.StateId ?? product.StateId;
         var cityId = request.CityId ?? product.CityId;
-        var errors = await referenceChecker.CheckAsync(request.CategoryId!.Value, request.UnitId!.Value, stateId, cityId, cancellationToken);
+        var errors = await referenceChecker.CheckAsync(request.CategoryId!.Value, request.UnitId!.Value, stateId, cityId, cancellationToken, product.CategoryId);
         if (errors.Count > 0)
         {
             return ServiceResult<ProductDto>.Invalid(errors);

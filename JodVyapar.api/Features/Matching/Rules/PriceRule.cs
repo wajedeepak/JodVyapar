@@ -3,9 +3,11 @@ using JodVyapar.Api.Features.Matching.Engine;
 namespace JodVyapar.Api.Features.Matching.Rules;
 
 /// <summary>
-/// Product price range against the buyer's budget range (both per the product's unit). Price inside the
-/// budget = 1; partial overlap = overlap length / budget length (price range length when the budget has
-/// no upper limit); none = 0. Not applicable when the search has no budget.
+/// Product price range against the buyer's budget range. When the search names a price unit, the budget is
+/// first converted into the product's unit (kg to tonne, litre to ml, ...); a product in a unit of another
+/// group can't be compared and the rule is not applicable. Without a price unit both are read as per the
+/// product's unit. Price inside the budget = 1; partial overlap = overlap length / budget length (price range
+/// length when the budget has no upper limit); none = 0. Not applicable when the search has no budget.
 /// </summary>
 public sealed class PriceRule : IMatchRule
 {
@@ -17,6 +19,18 @@ public sealed class PriceRule : IMatchRule
         {
             // Only worth saying when the search cared about price (not on a search with no price filter).
             return RuleOutcome.NotApplicable(query.Price is null ? null : "Price not specified");
+        }
+
+        if (query.PriceUnit is { } budgetUnit && candidate.PriceUnit is { } productUnit)
+        {
+            if (!budgetUnit.IsCompatibleWith(productUnit))
+            {
+                return RuleOutcome.NotApplicable("Different unit type");
+            }
+
+            budget = new PriceRange(
+                budgetUnit.ConvertPriceTo(productUnit, budget.Min),
+                budget.Max is { } upper ? budgetUnit.ConvertPriceTo(productUnit, upper) : null);
         }
 
         var priceMin = price.Min;

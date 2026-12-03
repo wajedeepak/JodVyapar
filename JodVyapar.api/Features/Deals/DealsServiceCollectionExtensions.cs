@@ -10,7 +10,7 @@ public static class DealsServiceCollectionExtensions
     {
         services.AddOptions<DealOptions>()
             .Bind(configuration.GetSection(DealOptions.SectionName))
-            .Validate(o => o.IsValid(), "Deals settings are invalid: MaxCounters 0-50, OfferLifetimeHours 1-720, MaxQuoteRequestsPerDay 1 or more.")
+            .Validate(o => o.IsValid(), "Deals settings are invalid: MaxCounters 0-50, OfferLifetimeHours 1-720, MaxQuoteRequestsPerDay 1 or more, OutcomeReminderDays 1-365.")
             .ValidateOnStart();
         services.AddOptions<AppOptions>()
             .Bind(configuration.GetSection(AppOptions.SectionName))
@@ -23,6 +23,9 @@ public static class DealsServiceCollectionExtensions
         services.AddScoped<DealService>();
         services.AddScoped<AdminDealService>();
         services.AddHostedService<DealExpiryJob>();
+        services.AddScoped<DealOutcomeReminderService>();
+        services.AddHostedService<DealOutcomeReminderJob>();
+        services.AddScoped<DealSummaryService>();
 
         services.AddScoped<ReportService>();
         return services;

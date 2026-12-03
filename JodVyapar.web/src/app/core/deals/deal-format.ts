@@ -1,5 +1,5 @@
 import { formatMoneyRange, formatQuantity } from '../listings/listing-format';
-import { DealOffer, DealRole, DealStatus, DealTerms } from './deal.models';
+import { DealOffer, DealOutcomeStatus, DealRole, DealStatus, DealTerms } from './deal.models';
 import type { BadgeVariant } from '../../shared/ui/badge/badge';
 
 const MINUTE = 60_000;
@@ -81,6 +81,13 @@ export function changedTerms(offer: DealOffer, previous: DealOffer | undefined):
 export function roleWord(role: DealRole): string {
   return role === 'Buyer' ? 'buyer' : 'seller';
 }
+
+/** The outcome of a finalized deal as a badge: Awaiting outcome (warning), Completed (success), Fell through (neutral). */
+export const OUTCOME_BADGES: Record<DealOutcomeStatus, { label: string; variant: BadgeVariant; icon: string }> = {
+  None: { label: 'Awaiting outcome', variant: 'warning', icon: 'help_outline' },
+  Completed: { label: 'Completed', variant: 'success', icon: 'task_alt' },
+  FellThrough: { label: 'Fell through', variant: 'neutral', icon: 'highlight_off' },
+};
 
 export const DEAL_STATUS_BADGES: Record<DealStatus, { label: string; variant: BadgeVariant; icon: string }> = {
   Open: { label: 'Open', variant: 'info', icon: 'sync_alt' },

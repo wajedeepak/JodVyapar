@@ -6,12 +6,13 @@ import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/forms/form-errors';
-import { MyProfile } from '../../core/profile/profile.models';
+import { BUSINESS_TYPES, MyProfile } from '../../core/profile/profile.models';
 import { ProfileService } from '../../core/profile/profile.service';
 import { RoleActions } from '../../core/profile/role-actions.service';
 import { AlertBanner, ModeSwitcher, PageHeader, PrimaryButton, RoleBadges, Skeleton } from '../../shared/ui';
 import { ProfileHeaderCard } from './profile-header-card';
 import { ProfileSection } from './profile-section';
+import { VerificationCard } from './verification-card';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
 
@@ -30,6 +31,7 @@ type LoadStatus = 'loading' | 'ready' | 'error';
     Skeleton,
     ProfileHeaderCard,
     ProfileSection,
+    VerificationCard,
   ],
   templateUrl: './my-profile-page.html',
   styleUrl: './profile-pages.scss',
@@ -51,6 +53,11 @@ export class MyProfilePage {
   protected readonly location = computed(() => {
     const company = this.profile()?.company;
     return company ? `${company.cityName}, ${company.stateName}` : null;
+  });
+
+  protected readonly businessTypeLabel = computed(() => {
+    const type = this.profile()?.company?.businessType;
+    return type ? (BUSINESS_TYPES.find((t) => t.value === type)?.label ?? type) : null;
   });
 
   constructor() {

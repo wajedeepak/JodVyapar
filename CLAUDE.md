@@ -48,11 +48,15 @@ simple and avoid over-engineering. Anything that doesn't serve the core journey 
 - No hard-coded colours or sizes; use tokens.
 - Every page needs loading, empty and error states, and must work from 360px wide.
 - Reuse shared components (AuthLayout, PageHeader, PrimaryButton, FormField, AlertBanner, Avatar,
-  Badge, EmptyState, ModeSwitcher, SellerLine/SellerCard, DealStatusChip, TimeLeft) before creating new ones.
+  Badge, EmptyState, ModeSwitcher, SellerLine/SellerCard, DealStatusChip, TimeLeft, ProductTile, CategoryTile,
+  DiscoverySection) before creating new ones.
 
 ## Product decisions (settled)
 - Buyers search products and request quotes. Sellers list products. Buyers do not post requirements; sellers have
-  no search and no view of buyers.
+  no buyer search (only the read-only public browse) and no view of buyers.
+- Public catalogue: visitors (signed out) see a landing page at "/" and can browse and search products at `/browse`
+  and `/products/:id`; signing in is needed only to request a quote. They see exactly what a signed-in buyer sees,
+  without match scores. Signed-in users who open "/" get their Home (admin-only users get /admin).
 - Deals replace messaging: a buyer requests a quote on a product, then both sides negotiate on quantity, price and
   quality only (quality is free text) until the deal is finalized. There is no free chat anywhere.
 - Identities are revealed only after a deal is finalized. Until then buyers see a seller only as
@@ -69,6 +73,27 @@ simple and avoid over-engineering. Anything that doesn't serve the core journey 
   (Quantity was removed: buyer search has no quantity input). Labels: 85%+ "Best Match", 60-84% "Good Match".
   Score on demand; log searches, shown matches and opened matches as ActivityEvents.
 - Product images: up to 3, behind `IFileStorage` (local disk now, Azure Blob later).
+- Units: deals always stay in the SELLER'S product unit; buyers never choose a deal unit. Units only affect the buyer
+  search price filter (optional `priceUnitId`, "price per {unit}"): `Units.UnitGroup` (Mass, Volume, Length, Area,
+  Count; NULL = no conversion, matches only itself: box, carton, set) and `ToBaseFactor` (base gram, ml, metre, m²,
+  piece; dozen = 12, pair = 2). Prices compare per base unit in SQL (cross-multiplied; the filter factor is inlined
+  with `EF.Constant`, never a parameter typed like the price column); other groups are hidden and counted
+  (`hiddenByUnitCount`). The matching price rule converts the budget into the product's unit the same way.
+- GSTIN is optional for everyone (format-checked when given). Business type: Farmer, Individual, Company, Other
+  (nullable for older users). Document verification is the alternative: up to 3 active documents (PDF/JPG/PNG, 5 MB,
+  extension + content type + signature checked, random names) of the listed types only (never Aadhaar or PAN), in
+  PRIVATE storage behind `IPrivateFileStorage`, downloadable only by the owner or an Admin. Status None -> Pending
+  (any upload, also after Rejected) -> Approved / Rejected (admin, all pending documents at once, reason required to
+  reject). Approved users can't upload more; approved documents can't be deleted. Trust signalling only: nothing is
+  blocked for unverified users. Badges: Email verified, "Documents verified", "GST provided"; never the document or
+  its type.
+- Deal outcome: either party of a Finalized deal sets Completed or FellThrough (reason required, ContactInfoFilter);
+  last write wins; Status never changes. One "Did this deal go through?" reminder to both parties 7 days after
+  finalization (`Deals:OutcomeReminderDays`, hourly `DealOutcomeReminderJob`, `OutcomeReminderSentAt`).
+- PDF deal summary (`GET deals/{id}/summary.pdf`): both members of a Finalized deal and Admins; 404 for everyone
+  else and for other deals. Built from `DealSummaryModel` (also the admin summary JSON) by QuestPDF (Community
+  licence, set in Program.cs; needs a paid licence above USD 1M annual revenue) with the bundled Noto Sans and Noto
+  Sans Devanagari fonts (OFL, `Assets/Fonts`). Generated on request, never stored.
 - Products stay active until paused. Pausing or deleting a product doesn't touch its open deals; they continue on
   the snapshot until they close. Only new quote requests are blocked.
 
@@ -98,11 +123,57 @@ simple and avoid over-engineering. Anything that doesn't serve the core journey 
 - `ContactInfoFilter` (Common/Text) rejects phone numbers (10+ digits, spaces/dashes, +91), emails, web addresses
   and the author's own company name in product title/description/keywords and offer quality/notes.
 - Emails (through the outbox; never fail the request): new request -> seller; counter -> whoever moves next;
-  finalized, declined, cancelled, expired -> both. Only the deal number, product title and a link
+  finalized, declined, cancelled, expired, outcome reminder -> both. Only the deal number, product title and a link
   (`App:WebBaseUrl`); never names or contact details.
 - Activity events: QuoteRequested, OfferMade, OfferAccepted, DealFinalized, DealDeclined, DealCancelled, DealExpired
-  (metadata `{ dealId, round }` only). Reports (`POST reports`): deal members, or any Buyer who can see a product;
+  (metadata `{ dealId, round }` only), and OutcomeSet (metadata `{ dealId, previous, outcome }`, shown in the admin
+  deal timeline). Reports (`POST reports`): deal members, or any Buyer who can see a product;
   one open report per user and target.
+
+## Public catalogue rules (Features/Matching `PublicCatalog*`)
+- `public/categories` (industries with product counts, zero included), `public/categories/popular` (max 8
+  subcategories: quote requests plus category-filtered searches in the last `PublicCatalog:ActivityDays` (30), filled
+  up by product count), `public/products/trending` (max 12: most quote requests in that window, filled up with the
+  newest), `public/products/recent` (12 newest), `public/products/{id}`, `public/search/products` (the buyer search's
+  filters, sort `relevance` (= best) or `newest`, no score/label/reasons, max 50 per page; an empty search lists the
+  newest). Only `CandidateQueries.PublicProducts()`. The fallback ordering is `PublicRanking.WithFallback` (pure).
+- All `[AllowAnonymous]` and read-only. A token is optional: when signed in, the caller's own products are left out,
+  nothing is cached and the IP limit doesn't apply. Visitors' responses are cached in `IMemoryCache` for
+  `PublicCatalog:CacheSeconds` (300; 0 = off, as in the tests), keyed by endpoint and normalised query, and limited
+  per IP by `RateLimiting:Public` (60 per minute). `UseRateLimiter` runs after `UseAuthentication` for that reason.
+- A public search (not an empty browse) logs `SearchPerformed` on page 1, also when served from the cache. A visitor's
+  has no actor (`ActorUserId` null, TargetType `Search`, TargetId empty); it counts in the admin "Searches" metric and
+  in Popular categories, but not in the funnel or the city/state top lists (those need a user).
+- The signed-in Home uses the same endpoints with the token.
+
+## Admin rules (Features/Admin, Angular `/admin`)
+- Every admin endpoint is under `/api/v1/admin` with `RequireAdmin`; the Angular area is lazy and `roleGuard('Admin')`.
+  Admin is granted only by SQL (Database/README.md, "Make a user an Admin").
+- Every admin write (and the deal CSV export) adds an `AdminAuditLog` row in the same transaction (`AdminAuditWriter`);
+  the log is append-only and read-only in the UI.
+- Moderation is reversible and needs a reason: suspend/reactivate users (never yourself or another admin:
+  409 `CANNOT_SUSPEND_ADMIN`), hide/restore products. Suspension blocks sign-in (403 `ACCOUNT_SUSPENDED`) and existing
+  tokens (cached 30 s, cleared on change), removes the user's products from search, and cancels their open deals with
+  CloseReason "Closed by JodVyapar." (the other party is emailed). Hidden products leave search and block new quote
+  requests; open deals continue. Reports are resolved as Dismissed or ActionTaken with an optional note.
+- Categories: add, rename, reorder, activate/deactivate (no delete); names are unique per parent; a product edit may
+  keep a category that was deactivated.
+- Metric definitions (whole days in India time, UTC+5:30; period default 30 days, max 366; weeks start Monday):
+  - Registrations: new users with a Buyer or Seller role (admin-only accounts excluded). Verified: email verified.
+  - Searches = `SearchPerformed` events. Quote requests = deals created. Counter-offers = offers with Sequence > 1.
+  - Finalized/declined/cancelled/expired = deals closed with that status in the period.
+  - Finalization rate = finalized / (finalized + declined + cancelled + expired) of deals closed in the period.
+  - Funnel: the period's registration cohort, distinct users, each step requiring the previous one: Registered ->
+    Verified -> Activated (listed a product or searched) -> In a quote request -> In a countered deal -> In a
+    finalized deal (activity counted up to now).
+  - Deal metrics: average rounds and average/median hours to finalize over deals finalized in the period.
+  - Outcomes, over deals finalized in the period (outcomes reported up to now): Completed, Fell through, Outcome not
+    reported, completion rate = completed / (completed + fell through).
+- The deal CSV export is capped at 5,000 rows and neutralises formula cells. It and the deal list include the
+  outcome (filter `outcome=None|Completed|FellThrough`, which implies Finalized).
+- Verifications (`admin/verifications`): queue by status (Pending oldest first), detail with documents, inline file,
+  approve / reject { reason }; each decision is audit-logged (ApproveVerification, RejectVerification) and emails the
+  user without document content or the reason. Overview totals include `pendingVerifications`.
 
 ## Role and mode rules
 - A user holds Buyer, Seller or both (rows in Identity `UserRoles`; no other roles table). Admin is
@@ -110,13 +181,19 @@ simple and avoid over-engineering. Anything that doesn't serve the core journey 
 - Buyer = find products and request quotes. Seller = list products.
 - The JWT carries one `role` claim per held role. Adding a role returns a fresh token.
 - API authorization uses held roles only: `[Authorize(Policy = AuthPolicies.RequireBuyer |
-  RequireSeller | RequireAdmin)]`. Never read a "mode" from the client. Search needs the Buyer role.
+  RequireSeller | RequireAdmin)]`. Never read a "mode" from the client. The buyer search
+  (`search/products`, scored and personalised) needs the Buyer role; the public catalogue (`public/...`) needs no role.
 - "Active mode" (Buyer or Seller) is a browser-stored UI preference only. Users with both roles
   default to Buyer; an invalid stored mode falls back safely; single-role users have no switcher.
-- Navigation: Buying mode shows Home, Search, Deals, Profile; Selling mode (and seller-only users) shows Home, Deals,
-  Profile. Admin is added for Admin holders.
+- Visitors (signed out) get `PublicShell` on "/", `/browse` and `/products/:id` (`visitorMatch`): a top bar with
+  Browse, Sign in and Get started, and the footer. Every other page needs sign-in. Signed in, the same URLs open the
+  app shell: "/" is Home (admin-only: /admin), `/browse` is the read-only browse (Buyer or Seller role).
+- Navigation comes from HELD roles: Buying mode shows Home, Search, Deals, Profile; Selling mode (and seller-only users)
+  shows Home, Deals, Profile; Admin is added for Admin holders. Admin-only users (no Buyer/Seller role) see only Admin
+  and Profile, land on `/admin` after login and from `/`, are redirected to `/admin` from Search/Deals, and get no
+  mode switcher, add-role prompts or deal polling.
 - Angular: use `AuthService.roles() / hasRole() / activeMode() / canSwitchMode() / setMode()` and
-  `RoleActions`; guard routes with `roleGuard(...)` (held roles, redirects to /forbidden), never
+  `RoleActions`; guard routes with `roleGuard(...)` (held roles, redirects to /forbidden, or /admin for Admin-only), never
   with the mode. `/search` is guarded by `roleGuard('Buyer')`. Details in STYLEGUIDE.md, "Roles and active mode".
 - Adding a role requires a company profile.
 
@@ -144,13 +221,48 @@ Done:
   and the Messages placeholder were removed (`Database/06_RemoveRequirements.sql`).
 - Demo data for local use or a client demo: `Database/demo/` (seed users and products, seed deals, remove,
   password-hash helper; see Database/README.md).
-- Schema is at `Database/07_...sql`.
+- Admin panel and metrics (`Features/Admin`, `Database/08_Admin.sql`): AdminAuditLog, suspension, hidden products,
+  report resolution, category management, metrics (overview, funnel, deal metrics, top lists, time series), deal CSV
+  export. Angular `/admin`: Overview (date range, stat cards, funnel, charts, top lists), Users, Products, Deals (CSV
+  export, printable A4 summary of finalized deals), Reports, Categories, Audit log; shared StatCard, DataTable,
+  DateRangePicker, FunnelChart, LineChart, ReasonDialog. Admin-only accounts get an Admin-only shell.
+  Dev-only activity seed: `Database/demo/DEMO_SeedActivity.sql`.
+- Production login fixes (Nov 2026): Angular calls the API with a relative `/api/v1` (same origin, no CORS preflight,
+  so `www.` and `http://` no longer break login); failed password logins log their reason (user id only); requests the
+  browser dropped are logged as 499, not 500 (request logging runs before the exception handler).
+- Slice A, API side (Dec 2026, `Database/09_UnitsVerificationOutcome.sql`): unit groups and factors with the search
+  price unit filter and unit-aware price rule; business type and optional GSTIN at registration; document
+  verification (`Features/Profiles/VerificationDocuments.cs`, `Features/Admin/AdminVerifications.cs`,
+  `IPrivateFileStorage`, `PrivateFileStorage:RootPath`); deal outcome, reminder job and outcome metrics
+  (`Features/Deals/DealOutcome.cs`); PDF deal summary for both parties (`Features/Deals/DealSummary.cs`, QuestPDF).
+  Dev seed: `Database/demo/DEMO_SeedSliceA.sql` + `Copy-DemoDocuments.ps1`.
+- Slice A, Angular side (Dec 2026): search "Price per" unit select (grouped by unit type) in the filter panel and sheet,
+  unit in the price chip, "N results hidden: different unit type" with "Show all units"; `TrustBadges` (Email /
+  Documents verified / GST provided) on seller line and card, deal counterparty and My Profile; business type and
+  "GSTIN (optional)" on Register and Edit profile; My Profile Verification card (upload, status, reason, remove);
+  Deals tab segment "Declined and expired", outcome chip on finalized deals, `DealOutcomePanel` (mark completed / fell
+  through, either party), "Download summary (PDF)"; Admin Verifications (queue, detail with inline viewer, approve /
+  reject), Overview "Verifications to review" and outcome metrics, outcome filter and history on admin deals, PDF on
+  the admin deal detail and summary page.
+- Slice B, API side (Dec 2026): public catalogue (`Features/Matching/PublicCatalogController.cs`,
+  `PublicCatalogService.cs`, `PublicCatalogDtos.cs`; `SearchService.RunAsync` is the core shared with the buyer
+  search), `RateLimiting:Public`, `PublicCatalog` settings. No schema change. Dev seed: `Database/demo/DEMO_SeedBrowse.sql`
+  + `Copy-DemoProductImages.ps1`.
+- Slice B, Angular side (Dec 2026): public landing page (`features/public/landing-page.*`: hero with search and
+  Start buying / Start selling, discovery sections, How it works, Why JodVyapar incl. "No commission in the pilot",
+  final call to action), `PublicShell` (top bar, footer with Privacy, Terms and the placeholder contact
+  `support@jodvyapar.example`), `/browse` (`SearchPage` with `data.browse`), the product page for visitors with
+  "Sign in to request a quote" and the `?quote=1` return that opens the form, Register `?role=` and `returnUrl`,
+  `DiscoverySections` on Home (both modes), `SeoService` (meta descriptions), `robots.txt` and `sitemap.xml`
+  (placeholder host).
+- Schema is at `Database/09_...sql`.
 
-Placeholders ("Coming soon"): Admin screens.
+Placeholders ("Coming soon"): none.
 
-Next, in order: Dashboard with real data, Admin screens and metrics (finalized deals, quote requests, counter-offers;
-deal views and report review), hardening and deployment. Angular unit tests need
-`NODE_OPTIONS=--no-experimental-webstorage` on Node 26 (see Commands).
+Next, in order: Dashboard with real data, hardening and deployment. Before launch: replace the placeholder host in
+`public/robots.txt` and `public/sitemap.xml` and the contact address in `PublicShell`. Angular unit tests
+need `NODE_OPTIONS=--no-experimental-webstorage` on Node 26 (see Commands); `vitest-base.config.ts` (loaded through
+`runnerConfig` in angular.json) raises the test timeout to 20 s because cold-start tests passed 5 s on a busy machine.
 
 ## Working agreement
 1. Inspect the code, then reply with a SHORT plan and wait for approval before writing code.

@@ -27,6 +27,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Throwaway folder for uploaded files; removed when the run ends.</summary>
     public string UploadRoot { get; } = Path.Combine(Path.GetTempPath(), $"JodVyapar_Tests_{Guid.NewGuid():N}");
 
+    /// <summary>Private storage (verification documents), inside <see cref="UploadRoot"/> so it is removed with it.</summary>
+    public string PrivateRoot => Path.Combine(UploadRoot, "private");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -36,10 +39,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Email:Provider", "Smtp");
         builder.UseSetting("Email:Smtp:Host", "localhost");
         builder.UseSetting("FileStorage:RootPath", UploadRoot);
+        builder.UseSetting("PrivateFileStorage:RootPath", PrivateRoot);
 
         // Every test client shares one IP; keep the per-IP limiter out of the way.
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:DealWrites:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:Public:PermitLimit", "100000");
+
+        // The test database is shared and changes all the time: no public cache (PublicCatalogTests turns it on).
+        builder.UseSetting("PublicCatalog:CacheSeconds", "0");
         builder.UseSetting("App:WebBaseUrl", "https://app.test");
 
         builder.ConfigureTestServices(services =>
@@ -76,6 +84,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         using var scope = Services.CreateScope();
         await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>Runs a direct database query and returns its result.</summary>
+    public async Task<T> WithDbResultAsync<T>(Func<AppDbContext, Task<T>> query)
+    {
+        using var scope = Services.CreateScope();
+        return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     async Task IAsyncLifetime.DisposeAsync()

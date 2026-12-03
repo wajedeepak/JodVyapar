@@ -1,5 +1,12 @@
 <div class="page">
-  <app-page-header title="Find products" subtitle="Search by product, category, location and price. Sellers stay anonymous until a deal is final." />
+  @if (isBrowse) {
+    <app-page-header
+      title="Browse products"
+      subtitle="Products from businesses across India. Sellers stay anonymous until a deal is final; contact details are shared only after both sides agree."
+    />
+  } @else {
+    <app-page-header title="Find products" subtitle="Search by product, category, location and price. Sellers stay anonymous until a deal is final." />
+  }
 
   <form class="search-bar" role="search" (submit)="submitText($event)" novalidate>
     <mat-form-field class="search-field">
@@ -46,7 +53,7 @@
     <mat-form-field class="sort">
       <mat-label>Sort by</mat-label>
       <mat-select [value]="filters().sort" (selectionChange)="setSort($event.value)">
-        <mat-option value="best">Best match</mat-option>
+        <mat-option value="best">{{ isBrowse ? 'Relevance' : 'Best match' }}</mat-option>
         <mat-option value="newest">Newest</mat-option>
       </mat-select>
     </mat-form-field>
@@ -68,6 +75,13 @@
             {{ resultSummary() }}
           }
         </p>
+        @if (status() === 'ready' && hiddenNote(); as note) {
+          <p class="hidden-note">
+            <mat-icon aria-hidden="true">info</mat-icon>
+            <span>{{ note }}</span>
+            <button mat-button type="button" class="jv-compact-action" (click)="clearPriceUnit()">Show all units</button>
+          </p>
+        }
       </div>
 
       <app-results-list
@@ -81,11 +95,17 @@
         (loadMore)="loadMore()"
       >
         @for (product of products(); track product.id) {
-          <li><app-product-result-card [product]="product" /></li>
+          @if (scored(product); as card) {
+            <li><app-product-result-card [product]="card" /></li>
+          } @else {
+            <li><app-public-result-card [product]="product" /></li>
+          }
         }
 
         <div resultsEmpty class="empty">
-          @if (!hasInput()) {
+          @if (isBrowse && !hasInput()) {
+            <app-empty-state icon="storefront" title="No products yet" message="New listings will appear here." [compact]="true" />
+          } @else if (!hasInput()) {
             <app-empty-state
               icon="manage_search"
               title="Search for what you need"

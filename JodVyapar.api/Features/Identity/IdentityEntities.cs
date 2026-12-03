@@ -50,6 +50,14 @@ public class ApplicationUser : IdentityUser<Guid>, IAuditable, ISoftDeletable
 
     public CompanyProfile? CompanyProfile { get; set; }
 
+    /// <summary>
+    /// Set by an admin. A suspended user can't sign in, and existing tokens stop working (checked on every
+    /// request by SuspensionCheck). Admins can't be suspended. Reversible.
+    /// </summary>
+    public bool IsSuspended { get; set; }
+    public DateTime? SuspendedAt { get; set; }
+    public string? SuspendedReason { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public bool IsDeleted { get; set; }
@@ -82,6 +90,31 @@ public class EmailOtp
     public DateTime CreatedAt { get; set; }
 }
 
+public enum BusinessType
+{
+    Farmer,
+    Individual,
+    Company,
+    Other,
+}
+
+public static class BusinessTypes
+{
+    /// <summary>The business type for a name (case-insensitive), or null for blank or unknown values.</summary>
+    public static BusinessType? Parse(string? value) =>
+        Enum.TryParse<BusinessType>(value?.Trim(), ignoreCase: true, out var type) && Enum.IsDefined(type) && !int.TryParse(value, out _) ? type : null;
+
+    public const string Message = "Please choose Farmer, Individual, Company or Other.";
+}
+
+public enum DocumentVerificationStatus
+{
+    None,
+    Pending,
+    Approved,
+    Rejected,
+}
+
 public class ApplicationRole : IdentityRole<Guid>
 {
 }
@@ -110,6 +143,18 @@ public class CompanyProfile : AuditableEntity, ISoftDeletable
 
     /// <summary>Short public description of the business (max 500 characters).</summary>
     public string? About { get; set; }
+
+    /// <summary>Null for users who registered before it was asked.</summary>
+    public BusinessType? BusinessType { get; set; }
+
+    /// <summary>
+    /// Document verification, the alternative to a GSTIN (farmers and others without GST). Trust signalling only:
+    /// nothing is blocked for unverified users. Set by uploads (Pending) and admin review (Approved / Rejected).
+    /// </summary>
+    public DocumentVerificationStatus DocumentVerificationStatus { get; set; } = DocumentVerificationStatus.None;
+
+    /// <summary>The admin's reason when <see cref="DocumentVerificationStatus"/> is Rejected (max 200).</summary>
+    public string? DocumentRejectionReason { get; set; }
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }

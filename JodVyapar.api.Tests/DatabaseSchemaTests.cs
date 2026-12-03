@@ -61,7 +61,7 @@ public sealed class DatabaseSchemaTests(ApiFactory factory)
         }
 
         Assert.Equal(before, await CountReferenceRowsAsync());
-        Assert.Equal((3, 36, 161, 47, 14), before);
+        Assert.Equal((3, 36, 161, 47, 15), before);
     }
 
     private async Task<(int Roles, int States, int Cities, int Categories, int Units)> CountReferenceRowsAsync()

@@ -64,15 +64,9 @@
               }
             </p>
             @if (!d.counterparty.contact) {
-              <div class="badges">
-                @if (d.counterparty.isEmailVerified) {
-                  <app-badge variant="success" icon="verified">Email verified</app-badge>
-                }
-                @if (d.counterparty.isGstinVerified) {
-                  <app-badge variant="success" icon="verified">GSTIN verified</app-badge>
-                }
+              <app-trust-badges class="badges" [flags]="d.counterparty">
                 <app-badge icon="event">Member since {{ d.counterparty.memberSince | date: 'MMM y' }}</app-badge>
-              </div>
+              </app-trust-badges>
             }
             <p class="muted small">
               <mat-icon aria-hidden="true">local_shipping</mat-icon>
@@ -94,7 +88,11 @@
                   <div [class.wide]="line.label === 'Quality'"><dt>{{ line.label }}</dt><dd>{{ line.value }}</dd></div>
                 }
               </dl>
+              <div class="actions">
+                <app-summary-pdf-button [dealId]="d.id" [dealNumber]="d.dealNumber" />
+              </div>
             </section>
+            <app-deal-outcome class="card" [deal]="d" (updated)="outcomeUpdated($event)" />
             @if (d.counterparty.contact; as contact) {
               <app-contact-details-card [contact]="contact" [role]="d.counterparty.role" />
             }

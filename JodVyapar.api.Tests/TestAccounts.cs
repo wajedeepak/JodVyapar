@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JodVyapar.Api.Features.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace JodVyapar.Api.Tests;
@@ -42,6 +44,30 @@ public static class TestAccounts
         var response = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { email, code });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
+    }
+
+    /// <summary>
+    /// An Admin account (assigned through the database, as in production), optionally also holding Buyer/Seller.
+    /// Returns its id and a fresh access token.
+    /// </summary>
+    public static async Task<(Guid Id, string Token)> CreateAdminAsync(HttpClient client, ApiFactory factory, params string[] extraRoles)
+    {
+        var email = UniqueEmail();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = "Site Admin", ConsentAcceptedAt = DateTime.UtcNow };
+            Assert.True((await users.CreateAsync(user, Password)).Succeeded);
+            foreach (var role in extraRoles.Prepend(AppRoles.Admin))
+            {
+                Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
+            }
+        }
+
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var auth = (await login.Content.ReadFromJsonAsync<AuthResponse>())!;
+        return (auth.User.Id, auth.AccessToken);
     }
 
     /// <summary>The "code" extension of a ProblemDetails response.</summary>

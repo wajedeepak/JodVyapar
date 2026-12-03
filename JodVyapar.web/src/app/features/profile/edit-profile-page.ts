@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -24,14 +24,18 @@ import { focusFirstInvalid } from '../../core/forms/focus-invalid';
 import { applyServerErrors, controlError, errorMessage } from '../../core/forms/form-errors';
 import {
   ABOUT_MAX_LENGTH,
-  GSTIN_PATTERN,
+  BusinessType,
+  GSTIN_MESSAGE,
   MOBILE_PATTERN,
   MyProfile,
   UpdateProfileRequest,
+  gstinValidator,
+  normalizeGstin,
 } from '../../core/profile/profile.models';
 import { ProfileService } from '../../core/profile/profile.service';
 import {
   AlertBanner,
+  BusinessTypeField,
   FormSection,
   PageHeader,
   PrimaryButton,
@@ -53,15 +57,9 @@ const MESSAGES: Record<string, Record<string, string>> = {
     required: 'Please enter your mobile number.',
     pattern: 'Please enter a valid 10-digit Indian mobile number.',
   },
-  gstin: { gstin: 'Please enter a valid 15-character GSTIN, for example 27ABCDE1234F1Z5.' },
+  gstin: { gstin: GSTIN_MESSAGE },
   about: { maxlength: `About must be ${ABOUT_MAX_LENGTH} characters or fewer.` },
 };
-
-/** Optional GSTIN: blank is fine; otherwise the format check, ignoring case and spaces around it. */
-function gstinValidator(control: AbstractControl<string>): ValidationErrors | null {
-  const value = control.value.trim().toUpperCase();
-  return !value || GSTIN_PATTERN.test(value) ? null : { gstin: true };
-}
 
 /** /profile/edit: name and company details. Warns before leaving with unsaved changes. */
 @Component({
@@ -73,6 +71,7 @@ function gstinValidator(control: AbstractControl<string>): ValidationErrors | nu
     MatFormFieldModule,
     MatInputModule,
     AlertBanner,
+    BusinessTypeField,
     FormSection,
     PageHeader,
     PrimaryButton,
@@ -114,6 +113,7 @@ export class EditProfilePage implements HasUnsavedChanges {
     stateId: ['', Validators.required],
     cityId: ['', Validators.required],
     gstin: ['', gstinValidator],
+    businessType: [''],
     about: ['', Validators.maxLength(ABOUT_MAX_LENGTH)],
   });
 
@@ -157,6 +157,7 @@ export class EditProfilePage implements HasUnsavedChanges {
             stateId: company?.stateId ?? '',
             cityId: company?.cityId ?? '',
             gstin: company?.gstin ?? '',
+            businessType: company?.businessType ?? '',
             about: company?.about ?? '',
           });
           this.status.set('ready');
@@ -186,8 +187,9 @@ export class EditProfilePage implements HasUnsavedChanges {
       mobile: value.mobile.trim(),
       stateId: value.stateId,
       cityId: value.cityId,
-      gstin: value.gstin.trim().toUpperCase() || null,
+      gstin: normalizeGstin(value.gstin),
       about: value.about.trim() || null,
+      businessType: (value.businessType || null) as BusinessType | null,
     };
 
     this.saving.set(true);

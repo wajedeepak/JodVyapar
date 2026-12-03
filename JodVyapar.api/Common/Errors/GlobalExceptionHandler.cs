@@ -1,3 +1,4 @@
+using JodVyapar.Api.Features.Identity;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +12,27 @@ public sealed class GlobalExceptionHandler(
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is AccountSuspendedException)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            var suspended = new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Account suspended.",
+                Detail = AccountSuspendedException.UserMessage,
+            };
+            suspended.Extensions["code"] = AccountSuspendedException.Code;
+            return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = suspended });
+        }
+
+        // The browser went away (page closed, navigation, request cancelled): not a server error, and nobody reads the reply.
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogInformation("Client closed the request {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+            httpContext.Response.StatusCode = 499;
+            return true;
+        }
+
         var (status, title) = exception switch
         {
             BadHttpRequestException => (StatusCodes.Status400BadRequest, "The request was invalid."),

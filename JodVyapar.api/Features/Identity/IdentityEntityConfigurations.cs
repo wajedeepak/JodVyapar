@@ -10,6 +10,8 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
     {
         builder.ToTable("Users");
         builder.Property(u => u.FullName).HasMaxLength(100);
+        builder.Property(u => u.SuspendedReason).HasMaxLength(200);
+        builder.HasIndex(u => u.CreatedAt);
 
         // Identity creates these indexes; only the names change.
         builder.HasIndex(u => u.NormalizedUserName).HasDatabaseName("UX_Users_NormalizedUserName");
@@ -79,6 +81,10 @@ internal sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Com
         builder.Property(p => p.Mobile).HasMaxLength(15).IsUnicode(false);
         builder.Property(p => p.Gstin).HasMaxLength(15).IsUnicode(false);
         builder.Property(p => p.About).HasMaxLength(500);
+        builder.Property(p => p.BusinessType).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+        builder.Property(p => p.DocumentVerificationStatus).HasConversion<string>().HasMaxLength(10).IsUnicode(false);
+        builder.Property(p => p.DocumentRejectionReason).HasMaxLength(200);
+        builder.HasIndex(p => new { p.DocumentVerificationStatus, p.UpdatedAt }).HasDatabaseName("IX_CompanyProfiles_DocumentVerificationStatus");
 
         builder.HasIndex(p => p.UserId).IsUnique().HasDatabaseName("UX_CompanyProfiles_UserId");
         builder.HasOne(p => p.User)

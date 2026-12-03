@@ -17,6 +17,10 @@ export interface SellerSummary {
   isEmailVerified: boolean;
   isGstinVerified: boolean;
   memberSince: string;
+  /** A GSTIN is on the profile ("GST provided"; the number itself is never sent). */
+  hasGstin: boolean;
+  /** An admin approved the seller's business documents ("Documents verified"). */
+  isDocumentsVerified: boolean;
 }
 
 export interface MatchReason {
@@ -32,7 +36,11 @@ export interface MatchInfo {
   reasons: MatchReason[];
 }
 
-export interface ProductCard {
+/**
+ * A product card as anyone sees it (landing page, Home sections, public browse): no match score. The seller is
+ * anonymous.
+ */
+export interface PublicProductCard {
   id: string;
   title: string;
   parentCategoryName: string;
@@ -45,8 +53,12 @@ export interface ProductCard {
   stateName: string;
   imageUrl: string | null;
   seller: SellerSummary;
-  match: MatchInfo;
   createdAt: string;
+}
+
+/** A buyer search result: the public card plus the personal match. */
+export interface ProductCard extends PublicProductCard {
+  match: MatchInfo;
 }
 
 /** One page of scored products. An empty search (no text, no filters) has no items. */
@@ -55,6 +67,8 @@ export interface SearchResult {
   page: number;
   pageSize: number;
   totalCount: number;
+  /** Products left out because their unit can't be converted to the chosen price unit (0 without one). */
+  hiddenByUnitCount: number;
 }
 
 /** GET /products/{id}/public. `isOwn` is true on the viewer's own product (no "Request quote"). */
@@ -73,6 +87,8 @@ export interface SearchFilters {
   cityId: string;
   priceMin: number | null;
   priceMax: number | null;
+  /** Optional unit the price range is per ("price per kg"). Empty: per each product's own unit. */
+  priceUnitId: string;
   sort: SearchSort;
 }
 
@@ -83,5 +99,6 @@ export const EMPTY_FILTERS: SearchFilters = {
   cityId: '',
   priceMin: null,
   priceMax: null,
+  priceUnitId: '',
   sort: 'best',
 };

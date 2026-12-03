@@ -1,0 +1,179 @@
+<div class="page">
+  <app-page-header title="Overview" [subtitle]="shortDate(range().from) + ' – ' + shortDate(range().to) + ' (India time)'" />
+
+  <app-date-range-picker [range]="range()" (rangeChange)="setRange($event)" />
+
+  @switch (status()) {
+    @case ('loading') {
+      <div class="cards" aria-busy="true">
+        <span class="jv-sr-only" role="status">Loading metrics…</span>
+        @for (i of [1, 2, 3, 4]; track i) {
+          <app-skeleton shape="block" />
+        }
+      </div>
+      <app-skeleton shape="block" />
+    }
+
+    @case ('error') {
+      <app-alert-banner type="error" title="Couldn't load the metrics">
+        <p>{{ loadError() }}</p>
+        <button mat-button type="button" class="jv-banner-action" (click)="reload()">Retry</button>
+      </app-alert-banner>
+    }
+
+    @case ('ready') {
+      @if (data(); as d) {
+        <section aria-labelledby="headline-heading" class="block">
+          <h2 id="headline-heading" class="jv-sr-only">Headline</h2>
+          <div class="headline">
+            <app-stat-card
+              label="Finalized deals"
+              [value]="number(d.overview.period.finalizedDeals)"
+              [current]="d.overview.period.finalizedDeals"
+              [previous]="d.overview.previous.finalizedDeals"
+              [previousLabel]="previousLabel()"
+              [highlight]="true"
+            />
+            <app-stat-card
+              label="Finalization rate"
+              [value]="percent(d.overview.period.finalizationRate)"
+              [hint]="'Finalized of all deals that ended. Previously ' + percent(d.overview.previous.finalizationRate) + '.'"
+              [highlight]="true"
+            />
+            <app-stat-card label="Total agreed value" [value]="money(d.deals.totalAgreedValue)" hint="Quantity × price of deals finalized in the period" />
+          </div>
+        </section>
+
+        <section aria-labelledby="period-heading" class="block">
+          <h2 id="period-heading">In this period</h2>
+          <div class="cards">
+            <app-stat-card
+              label="Registrations"
+              [value]="number(d.overview.period.registrations)"
+              [current]="d.overview.period.registrations"
+              [previous]="d.overview.previous.registrations"
+              [previousLabel]="previousLabel()"
+              [hint]="d.overview.period.registeredBuyers + ' buyers · ' + d.overview.period.registeredSellers + ' sellers · ' + d.overview.period.registeredBoth + ' both'"
+            />
+            <app-stat-card label="Verified" [value]="number(d.overview.period.verified)" [current]="d.overview.period.verified" [previous]="d.overview.previous.verified" [previousLabel]="previousLabel()" />
+            <app-stat-card label="Searches" [value]="number(d.overview.period.searches)" [current]="d.overview.period.searches" [previous]="d.overview.previous.searches" [previousLabel]="previousLabel()" />
+            <app-stat-card label="Quote requests" [value]="number(d.overview.period.quoteRequests)" [current]="d.overview.period.quoteRequests" [previous]="d.overview.previous.quoteRequests" [previousLabel]="previousLabel()" />
+            <app-stat-card label="Counter-offers" [value]="number(d.overview.period.counterOffers)" [current]="d.overview.period.counterOffers" [previous]="d.overview.previous.counterOffers" [previousLabel]="previousLabel()" />
+            <app-stat-card
+              label="Closed without a deal"
+              [value]="number(d.overview.period.declinedDeals + d.overview.period.cancelledDeals + d.overview.period.expiredDeals)"
+              [hint]="d.overview.period.declinedDeals + ' declined · ' + d.overview.period.cancelledDeals + ' cancelled · ' + d.overview.period.expiredDeals + ' expired'"
+            />
+          </div>
+        </section>
+
+        <section aria-labelledby="outcome-heading" class="block">
+          <h2 id="outcome-heading">After finalization</h2>
+          <div class="cards">
+            <app-stat-card
+              label="Completed deals"
+              [value]="number(d.deals.completedDeals)"
+              hint="Marked completed by a party, of the deals finalized in the period"
+            />
+            <app-stat-card
+              label="Completion rate"
+              [value]="percent(d.deals.completionRate)"
+              hint="Completed ÷ (completed + fell through)"
+            />
+            <app-stat-card label="Fell through" [value]="number(d.deals.fellThroughDeals)" />
+            <app-stat-card
+              label="Outcome not reported"
+              [value]="number(d.deals.outcomeNotReported)"
+              hint="Finalized in the period; neither party has said yet"
+            />
+          </div>
+        </section>
+
+        <section aria-labelledby="now-heading" class="block">
+          <h2 id="now-heading">Right now</h2>
+          <div class="cards">
+            <app-stat-card label="Users" [value]="number(d.overview.totals.users)" [hint]="number(d.overview.totals.verifiedUsers) + ' verified'" />
+            <app-stat-card label="Active products" [value]="number(d.overview.totals.activeProducts)" />
+            <app-stat-card label="Open deals" [value]="number(d.overview.totals.openDeals)" />
+            <app-stat-card label="Open reports" [value]="number(d.overview.totals.openReports)" />
+            <app-stat-card
+              label="Verifications to review"
+              [value]="number(d.overview.totals.pendingVerifications)"
+              [highlight]="d.overview.totals.pendingVerifications > 0"
+              hint="Users waiting for document review"
+            />
+          </div>
+          @if (d.overview.totals.pendingVerifications > 0) {
+            <a mat-stroked-button routerLink="/admin/verifications" class="review-link">
+              <mat-icon aria-hidden="true">verified_user</mat-icon>Review verifications
+            </a>
+          }
+        </section>
+
+        <div class="grid-2">
+          <section class="panel" aria-labelledby="funnel-heading">
+            <h2 id="funnel-heading">Funnel</h2>
+            <p class="muted small">
+              Users who registered in the period, and how far they have got. Step 3: {{ d.funnel.activation.sellersListed }} sellers listed a product,
+              {{ d.funnel.activation.buyersSearched }} buyers searched.
+            </p>
+            <app-funnel-chart [steps]="d.funnel.steps" label="Registration funnel" />
+          </section>
+
+          <section class="panel" aria-labelledby="deal-metrics-heading">
+            <h2 id="deal-metrics-heading">Deals</h2>
+            <dl class="details">
+              <dt>Finalized</dt>
+              <dd>{{ number(d.deals.finalizedDeals) }}</dd>
+              <dt>Closed without a deal</dt>
+              <dd>{{ number(d.deals.closedWithoutDeal) }}</dd>
+              <dt>Average rounds to finalize</dt>
+              <dd>{{ d.deals.averageRounds ?? '–' }}</dd>
+              <dt>Time to finalize</dt>
+              <dd>median {{ hours(d.deals.medianHoursToFinalize) }}, average {{ hours(d.deals.averageHoursToFinalize) }}</dd>
+              <dt>Response time</dt>
+              <dd>median {{ hours(d.deals.medianResponseHours) }} ({{ number(d.deals.responses) }} replies)</dd>
+            </dl>
+          </section>
+        </div>
+
+        <section aria-labelledby="trends-heading" class="block">
+          <h2 id="trends-heading">Trends ({{ d.series[0]?.interval === 'week' ? 'by week' : 'by day' }})</h2>
+          <div class="grid-2">
+            @for (s of d.series; track s.metric; let i = $index) {
+              <app-line-chart [title]="seriesTitles[i].title" [points]="s.points" />
+            }
+          </div>
+        </section>
+
+        <section aria-labelledby="top-heading" class="block">
+          <h2 id="top-heading">Top lists</h2>
+          <div class="tops">
+            @for (list of topLists(); track list.title) {
+              <div class="panel">
+                <h3>{{ list.title }}</h3>
+                @if (list.items.length) {
+                  <ol class="top">
+                    @for (item of list.items; track $index) {
+                      <li>
+                        <span class="top-label">
+                          {{ item.label }}
+                          @if (item.detail) {
+                            <span class="muted small">· {{ item.detail }}</span>
+                          }
+                        </span>
+                        <span class="top-count">{{ number(item.count) }}</span>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="muted small">{{ list.empty }}</p>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+    }
+  }
+</div>

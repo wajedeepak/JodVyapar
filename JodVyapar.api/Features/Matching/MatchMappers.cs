@@ -1,6 +1,7 @@
 using JodVyapar.Api.Common.Text;
 using JodVyapar.Api.Features.Catalog;
 using JodVyapar.Api.Features.Matching.Engine;
+using JodVyapar.Api.Features.Reference;
 
 namespace JodVyapar.Api.Features.Matching;
 
@@ -18,13 +19,14 @@ public static class MatchMappers
         StateId = p.StateId,
         CityId = p.CityId,
         Price = new PriceRange(p.PriceMin, p.PriceMax ?? p.PriceMin),
+        PriceUnit = new UnitScale(p.UnitId, p.UnitGroup, p.UnitFactor),
     };
 
     /// <summary>
     /// The typed search as a query. Inputs that weren't given stay null, so their rules are not applicable.
     /// <paramref name="category"/> is the resolved category filter (a subcategory with its parent, or a parent alone).
     /// </summary>
-    public static MatchQuery ToQuery(SearchQuery search, IReadOnlyList<string> terms, (Guid? CategoryId, Guid ParentId)? category) => new()
+    public static MatchQuery ToQuery(SearchQuery search, IReadOnlyList<string> terms, (Guid? CategoryId, Guid ParentId)? category, UnitScale? priceUnit = null) => new()
     {
         CategoryId = category?.CategoryId,
         ParentCategoryId = category?.ParentId,
@@ -32,6 +34,7 @@ public static class MatchMappers
         StateId = search.StateId,
         CityId = search.CityId,
         Price = Budget(search.PriceMin, search.PriceMax),
+        PriceUnit = priceUnit,
     };
 
     /// <summary>A buyer's budget: "up to max" starts at 0, "at least min" has no upper limit, neither is null.</summary>
@@ -55,5 +58,21 @@ public static class MatchMappers
         p.FirstImageId is { } imageId ? MediaUrls.ProductImage(imageId) : null,
         seller,
         ToDto(result),
+        p.CreatedAt);
+
+    /// <summary>The same card without the match (landing page, Home sections, public browse).</summary>
+    public static PublicProductCardDto ToPublicCard(ProductRow p, SellerSummaryDto seller) => new(
+        p.Id,
+        p.Title,
+        p.ParentCategoryName,
+        p.CategoryName,
+        p.PriceMin,
+        p.PriceMax,
+        p.UnitSymbol,
+        p.MinOrderQty,
+        p.CityName,
+        p.StateName,
+        p.FirstImageId is { } imageId ? MediaUrls.ProductImage(imageId) : null,
+        seller,
         p.CreatedAt);
 }

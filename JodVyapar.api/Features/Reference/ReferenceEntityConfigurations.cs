@@ -38,6 +38,8 @@ internal sealed class UnitConfiguration : IEntityTypeConfiguration<Unit>
         builder.ToTable("Units");
         builder.Property(u => u.Name).HasMaxLength(50);
         builder.Property(u => u.Symbol).HasMaxLength(20);
+        builder.Property(u => u.UnitGroup).HasMaxLength(10).IsUnicode(false);
+        builder.Property(u => u.ToBaseFactor).HasPrecision(18, 8);
         builder.HasIndex(u => u.Name).IsUnique().HasDatabaseName("UX_Units_Name");
     }
 }
@@ -50,6 +52,7 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
         builder.Property(c => c.Name).HasMaxLength(100);
         builder.Property(c => c.Slug).HasMaxLength(120).IsUnicode(false);
         builder.HasIndex(c => c.Slug).IsUnique().HasDatabaseName("UX_Categories_Slug");
+        builder.HasIndex(c => new { c.ParentId, c.Name }).IsUnique().HasDatabaseName("UX_Categories_ParentId_Name");
         builder.HasOne(c => c.Parent)
             .WithMany(c => c.Children)
             .HasForeignKey(c => c.ParentId)

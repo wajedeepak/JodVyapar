@@ -18,6 +18,7 @@ public static class ActivityEventTypes
     public const string DealDeclined = "DealDeclined";
     public const string DealCancelled = "DealCancelled";
     public const string DealExpired = "DealExpired";
+    public const string OutcomeSet = "OutcomeSet";
 }
 
 /// <summary>What an event is about, stored in ActivityEvents.TargetType (max 50 characters).</summary>
@@ -26,6 +27,9 @@ public static class ActivityTargetTypes
     public const string User = "User";
     public const string Product = "Product";
     public const string Deal = "Deal";
+
+    /// <summary>A visitor's (signed-out) browse search: no actor, TargetId is Guid.Empty.</summary>
+    public const string Search = "Search";
 }
 
 /// <summary>

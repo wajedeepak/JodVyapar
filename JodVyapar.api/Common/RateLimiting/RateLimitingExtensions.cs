@@ -10,6 +10,12 @@ public static class RateLimitPolicies
 
     /// <summary>Per-IP limit on deal writes (quote requests and offer actions), on top of the per-buyer daily cap.</summary>
     public const string DealWrites = "deal-writes";
+
+    /// <summary>
+    /// Per-IP limit on the public catalogue for visitors (RateLimiting:Public). Signed-in callers are not limited by IP,
+    /// which is why UseRateLimiter runs after UseAuthentication.
+    /// </summary>
+    public const string Public = "public";
 }
 
 public static class RateLimitingExtensions
@@ -43,36 +49,29 @@ public static class RateLimitingExtensions
                 });
             };
 
-            options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ =>
-                    {
-                        // Read when a partition is first created, so tests can override the limits.
-                        var section = httpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection("RateLimiting:Auth");
-                        return new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = section.GetValue("PermitLimit", 20),
-                            Window = TimeSpan.FromSeconds(section.GetValue("WindowSeconds", 60)),
-                            QueueLimit = 0,
-                        };
-                    }));
-
-            options.AddPolicy(RateLimitPolicies.DealWrites, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ =>
-                    {
-                        var section = httpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection("RateLimiting:DealWrites");
-                        return new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = section.GetValue("PermitLimit", 60),
-                            Window = TimeSpan.FromSeconds(section.GetValue("WindowSeconds", 60)),
-                            QueueLimit = 0,
-                        };
-                    }));
+            options.AddPolicy(RateLimitPolicies.Auth, httpContext => FixedWindowByIp(httpContext, "RateLimiting:Auth", 20));
+            options.AddPolicy(RateLimitPolicies.DealWrites, httpContext => FixedWindowByIp(httpContext, "RateLimiting:DealWrites", 60));
+            options.AddPolicy(RateLimitPolicies.Public, httpContext =>
+                httpContext.User.Identity?.IsAuthenticated == true
+                    ? RateLimitPartition.GetNoLimiter("signed-in")
+                    : FixedWindowByIp(httpContext, "RateLimiting:Public", 60));
         });
 
         return services;
     }
+
+    /// <summary>A fixed window per client IP. The limits are read when a partition is first created, so tests can override them.</summary>
+    private static RateLimitPartition<string> FixedWindowByIp(HttpContext httpContext, string section, int defaultPermitLimit) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ =>
+            {
+                var settings = httpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection(section);
+                return new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = settings.GetValue("PermitLimit", defaultPermitLimit),
+                    Window = TimeSpan.FromSeconds(settings.GetValue("WindowSeconds", 60)),
+                    QueueLimit = 0,
+                };
+            });
 }

@@ -11,7 +11,9 @@ creates or changes tables (no migrations, no `EnsureCreated`).
 | `04_Products.sql` | `Units` (with 14 seeded rows), `Products`, `ProductImages` and their indexes | Yes (`IF NOT EXISTS` / `MERGE` on fixed GUIDs) |
 | `05_SearchAndMatching.sql` | Adds `ActivityEvents.Metadata` (nvarchar(500), nullable, short JSON) and the `(Status, CreatedAt)` index on `Products` used by buyer search | Yes (`COL_LENGTH` / `IF NOT EXISTS`) |
 | `06_RemoveRequirements.sql` | New business model: drops the old `Requirements` table (if present) and deletes activity events of removed features (requirements, public profile views, seller-side search and matches) | Yes (`DROP TABLE IF EXISTS`; the cleanup finds nothing the second time) |
+| `08_Admin.sql` | Admin panel: `AdminAuditLog`; `Users.IsSuspended/SuspendedAt/SuspendedReason`; `Products.HiddenAt/HiddenReason/HiddenByUserId` (hidden by an admin); `Deals.CloseReason`; report resolution (`ResolvedAt`, `ResolvedByUserId`, `ResolutionNote`; statuses Open, Dismissed, ActionTaken, with old Reviewed rows migrated); unique category names among siblings; indexes for the metrics (`Users.CreatedAt`, `Deals.CreatedAt/FinalizedAt/(ClosedAt, Status)`, `DealOffers.CreatedAt`, `ActivityEvents (EventType, ActorUserId)`) | Yes (`COL_LENGTH` / `IF NOT EXISTS` / constraint checks) |
 | `07_Deals.sql` | Deals: the `DealNumberSequence` (deal numbers `JV-000001`, ...), `Deals` (with the product snapshot, agreed terms, one-open-deal-per-buyer-and-product filtered unique index), `DealOffers` and `Reports` | Yes (`IF OBJECT_ID(...) IS NULL` / `IF NOT EXISTS`) |
+| `09_UnitsVerificationOutcome.sql` | Slice A: `Units.UnitGroup` (Mass, Volume, Length, Area, Count or NULL = no conversion) and `Units.ToBaseFactor` (decimal(18,8): base units per unit; base gram, millilitre, metre, square metre, piece) for every seeded unit, plus a new Millilitre unit; `CompanyProfiles.BusinessType`, `DocumentVerificationStatus` (None, Pending, Approved, Rejected) and `DocumentRejectionReason`; the `VerificationDocuments` table; `Deals.Outcome` (None, Completed, FellThrough), `OutcomeReason`, `OutcomeSetByUserId`, `OutcomeSetAt` and `OutcomeReminderSentAt` | Yes (`COL_LENGTH` / `IF NOT EXISTS` / factors set by fixed GUID) |
 | `99_DropAll.sql` | **Dev only.** Drops every JodVyapar table for a clean reset | Yes |
 
 The admin user is not in these scripts. The API creates it at startup from `AdminSeed:Email` /
@@ -19,11 +21,11 @@ The admin user is not in these scripts. The API creates it at startup from `Admi
 
 ## Run order
 
-New database: `01` → `02` → `03` → `04` → `05` → `06` → `07`. Then start the API.
+New database: `01` → `02` → `03` → `04` → `05` → `06` → `07` → `08` → `09`. Then start the API.
 
-Existing database: run only the scripts you haven't run yet, in order (for example just `07`).
+Existing database: run only the scripts you haven't run yet, in order (for example just `09`).
 
-Reset a local database: `99` → `01` → `02` → `03` → `04` → `05` → `06` → `07`. On a database that still has
+Reset a local database: `99` → `01` → `02` → `03` → `04` → `05` → `06` → `07` → `08` → `09`. On a database that still has
 `Requirements` (created by the old `04`), run `06` before `99`, because `99` no longer drops it.
 
 ## How to run
@@ -44,8 +46,10 @@ sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/04_Products.sql
 sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/05_SearchAndMatching.sql
 sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/06_RemoveRequirements.sql
 sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/07_Deals.sql
+sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/08_Admin.sql
+sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/09_UnitsVerificationOutcome.sql
 
-# Clean reset (dev only): drop everything, then run 01 to 07 again
+# Clean reset (dev only): drop everything, then run 01 to 09 again
 sqlcmd -S localhost -E -C -d JodvyaparDB -b -i Database/99_DropAll.sql
 ```
 
@@ -54,8 +58,8 @@ server certificate, and `-b` stops on the first error.
 
 ## Rule for schema changes
 
-**Every future schema change gets a new numbered script**: `08_<Description>.sql`,
-`09_<Description>.sql`, and so on. Never edit a script that has already been run on a shared
+**Every future schema change gets a new numbered script**: `09_<Description>.sql`,
+`10_<Description>.sql`, and so on. Never edit a script that has already been run on a shared
 database. (The one exception so far: when Requirements was removed, `04` and `05` were edited so a
 fresh database never has it, and `06` removes it from databases built with the old scripts.)
 
@@ -75,8 +79,13 @@ run them.
 | File | What it does |
 |---|---|
 | `demo/DEMO_SeedData.sql` | 7 demo users (`@example.com`) and 22 products across several categories, states and price ranges, for strong, near and no matches in buyer search |
+| `demo/DEMO_SeedActivity.sql` | **Dev/demo only.** About a month of activity for the admin overview, charts and metrics: 50 users (`dev.activity01` to `dev.activity50@example.com`), 80 products, 200 searches, 60 deals in every state and 5 open reports, spread over the last 30 days. Run after `08_Admin.sql` and `DEMO_SeedData.sql`; takes the same two variables |
 | `demo/DEMO_SeedDeals.sql` | **Dev/demo only.** 8 deals between the demo users in every state: open on each side (one expiring in about 5 hours, one below the minimum order, one with an open price, one at the counter cap), finalized, declined, cancelled and expired. Run after `DEMO_SeedData.sql` |
-| `demo/DEMO_RemoveData.sql` | Removes the demo users and **everything they did**: their products (including ones added live during the demo), deals and offers (theirs, and any deal on a demo product), reports, images, sign-in codes, and activity events by them or about them |
+| `demo/DEMO_SeedSliceA.sql` | **Dev/demo only.** Business types for the demo users; verification documents in every state (dev.seller2 and dev.buyer2 pending, dev.seller1 approved, dev.both rejected with a reason); 3 more finalized deals: one awaiting its outcome for 10 days (the hourly job reminds both parties once), one completed, one fell through. Run after `09`, `DEMO_SeedData.sql` and `DEMO_SeedDeals.sql`; takes `ConfirmDatabase` |
+| `demo/DEMO_SeedBrowse.sql` | **Dev/demo only.** 40 more products (5 in each of the 8 industries, 20 cities, one placeholder image each) owned by dev.seller1-3 and dev.both, plus 16 category searches by the demo buyers, so the landing page, Home sections and `/browse` have realistic content (Popular categories: Spices, Fabrics, Solar & Power first). Run after `DEMO_SeedData.sql`; takes `ConfirmDatabase` |
+| `demo/Copy-DemoProductImages.ps1` | **Dev/demo only.** Draws the 8 placeholder images ("DEMO IMAGE", one per industry) at `products/demo/<industry>.png` in the API's file storage, where the browse seed's image rows point. `-RootPath` defaults to the API's default upload folder |
+| `demo/Copy-DemoDocuments.ps1` | **Dev/demo only.** Copies `demo/files/demo-document.pdf` ("DEMO DOCUMENT") to the private storage paths the seeded documents point to, so the admin document viewer can open them. `-RootPath` defaults to the API's default private folder |
+| `demo/DEMO_RemoveData.sql` | Removes the demo users and **everything they did**: their products (including ones added live during the demo), deals and offers (theirs, and any deal on a demo product), verification documents (rows; the files stay in private storage), reports, images, sign-in codes, and activity events by them or about them |
 | `demo/New-DemoPasswordHash.ps1` | Turns the password you choose for the demo users into the hash the seed script needs. No password is stored in any file |
 
 Both SQL scripts take `ConfirmDatabase`: the name of the database you mean to change. If you are
@@ -85,7 +94,7 @@ so they change everything or nothing, and both are safe to run again.
 
 ### Add the demo data
 
-Run scripts `01` to `07` first. Then, from the repo root:
+Run scripts `01` to `09` first. Then, from the repo root:
 
 ```powershell
 # 1. Choose the demo password (typed twice, never shown or saved). Prints a hash.
@@ -102,6 +111,29 @@ For demo deals as well (optional, after step 2):
 ```powershell
 sqlcmd -S <server> -E -C -d <database> -b -v ConfirmDatabase="<database>" -i Database\demo\DEMO_SeedDeals.sql
 ```
+
+For a month of activity behind the admin charts and metrics (optional, dev only, after step 2):
+
+```powershell
+sqlcmd -S <server> -E -C -d <database> -b -v ConfirmDatabase="<database>" DemoPasswordHash="<hash>" -i Database\demo\DEMO_SeedActivity.sql
+```
+
+For Slice A (business types, verification documents, deal outcomes; optional, after the deals):
+
+```powershell
+sqlcmd -S <server> -E -C -d <database> -b -v ConfirmDatabase="<database>" -i Database\demo\DEMO_SeedSliceA.sql
+.\Database\demo\Copy-DemoDocuments.ps1   # add -RootPath <folder> if PrivateFileStorage:RootPath is set
+```
+
+For the landing page and Home sections (Slice B; optional, after step 2):
+
+```powershell
+sqlcmd -S <server> -E -C -d <database> -b -v ConfirmDatabase="<database>" -i Database\demo\DEMO_SeedBrowse.sql
+.\Database\demo\Copy-DemoProductImages.ps1   # add -RootPath <folder> if FileStorage:RootPath is set
+```
+
+The public lists are cached for 5 minutes for signed-out visitors (`PublicCatalog:CacheSeconds`), so restart the API
+(or wait) after seeding to see the new products on the landing page.
 
 The deal timers are relative to when the script runs, so re-seed on a fresh database before a demo.
 
@@ -143,7 +175,8 @@ For a client demo, use a password that isn't used anywhere else, and share it on
 sqlcmd -S <server> -E -C -d <database> -b -v ConfirmDatabase="<database>" -i Database\demo\DEMO_RemoveData.sql
 ```
 
-It prints `ImageFileToDelete` paths first. If any images were uploaded to demo products during the demo, delete those
+It prints `ImageFileToDelete` paths first (the browse seed's 8 shared `products/demo/*.png` images appear once per
+product). If any images were uploaded to demo products during the demo, delete those
 files from the API's file storage folder (`FileStorage:RootPath`). The rows are already gone. The last line
 gives the counts removed. Running it again prints zeros.
 
@@ -153,3 +186,24 @@ real account. Remove it separately if needed.
 
 **When a later feature adds a table that points at users or products (Deals, for example), add it to
 `DEMO_RemoveData.sql` in the same change.**
+
+## Make a user an Admin
+
+Admin is never self-assignable; it is granted only in the database. The user must already exist (registered and
+verified). Replace the email, then sign out and in again so the new token carries the role:
+
+```sql
+DECLARE @Email nvarchar(256) = N'someone@example.com';
+INSERT dbo.UserRoles (UserId, RoleId)
+SELECT u.Id, r.Id
+FROM dbo.Users u
+JOIN dbo.Roles r ON r.NormalizedName = N'ADMIN'
+WHERE u.NormalizedEmail = UPPER(@Email)
+  AND NOT EXISTS (SELECT 1 FROM dbo.UserRoles x WHERE x.UserId = u.Id AND x.RoleId = r.Id);
+```
+
+To remove it again: `DELETE ur FROM dbo.UserRoles ur JOIN dbo.Roles r ON r.Id = ur.RoleId JOIN dbo.Users u ON u.Id = ur.UserId
+WHERE r.NormalizedName = N'ADMIN' AND u.NormalizedEmail = UPPER(@Email);`
+
+The API also creates one admin at startup from `AdminSeed:Email` / `AdminSeed:Password` (user-secrets). An account
+holding only Admin sees just the Admin and Profile tabs; add Buyer or Seller as well to use the marketplace too.

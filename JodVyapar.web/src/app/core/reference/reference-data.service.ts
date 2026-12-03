@@ -24,11 +24,24 @@ export interface Category {
   children: Category[];
 }
 
+/** Prices convert only within a group. Null: a unit with no conversion (box, carton, set) that only matches itself. */
+export type UnitGroup = 'Mass' | 'Volume' | 'Length' | 'Area' | 'Count';
+
 export interface Unit {
   id: string;
   name: string;
   symbol: string;
+  group: UnitGroup | null;
 }
+
+/** Display names for the unit groups (search price filter). */
+export const UNIT_GROUP_LABELS: Record<UnitGroup, string> = {
+  Mass: 'Weight',
+  Volume: 'Volume',
+  Length: 'Length',
+  Area: 'Area',
+  Count: 'Count',
+};
 
 /**
  * Lookup data (states, cities, categories, units). Each response is fetched once per app session

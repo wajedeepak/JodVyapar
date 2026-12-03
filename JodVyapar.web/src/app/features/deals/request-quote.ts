@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -8,7 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -333,20 +333,37 @@ export class RequestQuoteSheet {
   }
 }
 
+/** The URL to come back to after signing in: the product page, opening the quote form. */
+export function quoteReturnUrl(productId: string): string {
+  return `/products/${encodeURIComponent(productId)}?quote=1`;
+}
+
 /**
  * "Request quote" on search cards and the product page (Buyer role; never on your own product, which
  * the caller decides). Opens {@link RequestQuoteSheet}, then the deal, with a short message when an
  * open deal already existed.
+ *
+ * A signed-out visitor gets "Sign in to request a quote" (and "Create an account"); both come back to the product
+ * with `?quote=1`, and the product page passes `autoOpen`, so the form opens once they're in. A signed-in seller
+ * without the Buyer role gets a hint to add it.
  */
 @Component({
   selector: 'app-request-quote-button',
-  imports: [MatButtonModule, MatIcon],
+  imports: [RouterLink, MatButtonModule, MatIcon],
   template: `
     @if (canRequest()) {
       <button mat-flat-button type="button" (click)="open()">
         <mat-icon aria-hidden="true">request_quote</mat-icon>
         Request quote
       </button>
+    } @else if (isVisitor()) {
+      <a mat-flat-button routerLink="/auth/login" [queryParams]="{ returnUrl: returnUrl() }">
+        <mat-icon aria-hidden="true">login</mat-icon>
+        Sign in to request a quote
+      </a>
+      <a mat-button routerLink="/auth/register" [queryParams]="{ role: 'Buyer', returnUrl: returnUrl() }">New here? Create a free account</a>
+    } @else if (needsBuyerRole()) {
+      <p class="hint">To request quotes, add the Buyer role on <a routerLink="/profile">your profile</a>.</p>
     }
   `,
   styles: `
@@ -356,9 +373,15 @@ export class RequestQuoteSheet {
       display: flex;
       flex-direction: column;
       align-items: stretch;
+      gap: var(--jv-space-2);
     }
     :host:empty {
       display: none;
+    }
+    .hint {
+      margin: 0;
+      color: var(--jv-color-text-muted);
+      font-size: var(--jv-font-size-sm);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -367,12 +390,33 @@ export class RequestQuoteButton {
   private readonly dialog = inject(MatDialog);
   private readonly sheet = inject(MatBottomSheet);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
 
   readonly product = input.required<QuoteProduct>();
+  /** Open the form straight away (once), e.g. after signing in from this product. Ignored without the Buyer role. */
+  readonly autoOpen = input(false);
 
   /** Quote requests need the held Buyer role (the API checks it too). */
-  protected readonly canRequest = computed(() => this.auth.hasRole('Buyer'));
+  protected readonly canRequest = computed(() => this.auth.isLoggedIn() && this.auth.hasRole('Buyer'));
+  protected readonly isVisitor = computed(() => !this.auth.isLoggedIn());
+  protected readonly needsBuyerRole = computed(() => this.auth.isLoggedIn() && this.auth.hasRole('Seller') && !this.auth.hasRole('Buyer'));
+  protected readonly returnUrl = computed(() => quoteReturnUrl(this.product().id));
+
+  private autoOpened = false;
+
+  constructor() {
+    effect(() => {
+      if (this.autoOpen() && this.canRequest() && !this.autoOpened) {
+        this.autoOpened = true;
+        untracked(() => {
+          // Drop ?quote=1 so a refresh or Back doesn't open the form again.
+          this.router.navigate([], { relativeTo: this.route, queryParams: { quote: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          this.open();
+        });
+      }
+    });
+  }
 
   protected open(): void {
     openResponsive<QuoteProduct, QuoteRequestResult>(this.dialog, this.sheet, RequestQuoteSheet, this.product()).subscribe((result) => {

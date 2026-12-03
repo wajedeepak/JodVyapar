@@ -17,7 +17,7 @@ namespace JodVyapar.Api.Features.Deals;
 [Route(ApiRoutes.Prefix + "/deals")]
 [Produces("application/json")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-public sealed class DealsController(DealService deals) : ListingControllerBase
+public sealed class DealsController(DealService deals, DealSummaryService summaries, IAuthorizationService authorization) : ListingControllerBase
 {
     protected override (string Title, string Detail) NotFoundMessage =>
         ("Deal not found.", "This deal doesn't exist or you're not part of it.");
@@ -96,6 +96,42 @@ public sealed class DealsController(DealService deals) : ListingControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken) =>
         ToResponse(await deals.CancelAsync(CurrentUserId, id, cancellationToken));
+
+    /// <summary>
+    /// Reports what happened after finalization: Completed, or FellThrough with a reason. Either party, any number
+    /// of times (last write wins). 409 DEAL_NOT_FINALIZED on any other deal.
+    /// </summary>
+    [HttpPost("{id:guid}/outcome")]
+    [EnableRateLimiting(RateLimitPolicies.DealWrites)]
+    [ProducesResponseType<DealDetailDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetOutcome(Guid id, DealOutcomeRequest request, CancellationToken cancellationToken) =>
+        ToResponse(await deals.SetOutcomeAsync(CurrentUserId, id, request, cancellationToken));
+
+    /// <summary>
+    /// The PDF summary of a Finalized deal: agreed terms and both parties' full details. Members of the deal and
+    /// admins only; 404 for everyone else and for deals that aren't finalized. Generated on request, never stored.
+    /// </summary>
+    [HttpGet("{id:guid}/summary.pdf")]
+    [Produces("application/pdf")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SummaryPdf(Guid id, CancellationToken cancellationToken)
+    {
+        var isAdmin = (await authorization.AuthorizeAsync(User, AuthPolicies.RequireAdmin)).Succeeded;
+        var (access, summary) = await summaries.GetAsync(id, isAdmin ? null : CurrentUserId, cancellationToken);
+        if (access != DealSummaryAccess.Ok)
+        {
+            return NotFoundProblem();
+        }
+
+        var pdf = DealSummaryPdf.Render(summary!, DateTime.UtcNow);
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(pdf, "application/pdf", DealSummaryPdf.FileName(summary!.DealNumber));
+    }
 
     private ObjectResult NotFoundProblem() =>
         Problem(statusCode: StatusCodes.Status404NotFound, title: NotFoundMessage.Title, detail: NotFoundMessage.Detail);

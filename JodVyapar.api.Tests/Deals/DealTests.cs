@@ -667,7 +667,7 @@ public sealed class DealTests(ApiFactory factory)
 
         await ActAsync(seller, deal.Id, "counter", Counter(quantity: 200, price: 110));
         await ActAsync(buyer, deal.Id, "accept");
-        var summary = await ReadAsync<AdminDealSummaryDto>(await SendAsync(HttpMethod.Get, $"/api/v1/admin/deals/{deal.Id}/summary", admin));
+        var summary = await ReadAsync<DealSummaryModel>(await SendAsync(HttpMethod.Get, $"/api/v1/admin/deals/{deal.Id}/summary", admin));
         Assert.Equal((200m, 110m, 22000m, 2, "INR"), (summary.AgreedQuantity, summary.AgreedPrice, summary.TotalValue, summary.Rounds, summary.Currency));
         Assert.Equal(seller.Company, summary.Seller.CompanyName);
 

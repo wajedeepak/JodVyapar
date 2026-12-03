@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -9,9 +9,11 @@ import { RegistrableRole } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { applyServerErrors, controlError } from '../../../core/forms/form-errors';
 import { focusFirstInvalid } from '../../../core/forms/focus-invalid';
+import { GSTIN_MESSAGE, gstinValidator, normalizeGstin } from '../../../core/profile/profile.models';
 import {
   AlertBanner,
   AuthLayout,
+  BusinessTypeField,
   ChoiceCards,
   ChoiceOption,
   FormSection,
@@ -36,6 +38,7 @@ const MESSAGES: Record<string, Record<string, string>> = {
     minlength: 'Password must be at least 8 characters.',
     pattern: 'Password must contain an uppercase letter, a lowercase letter and a number.',
   },
+  gstin: { gstin: GSTIN_MESSAGE },
   consentAccepted: { required: 'Please accept the terms and privacy policy to continue.' },
 };
 
@@ -43,6 +46,11 @@ const ROLE_OPTIONS: readonly ChoiceOption<RegistrableRole>[] = [
   { value: 'Buyer', title: 'Buy', description: 'Find products and request quotes.', icon: 'shopping_bag' },
   { value: 'Seller', title: 'Sell', description: 'List products.', icon: 'storefront' },
 ];
+
+/** "Buyer" or "Seller" from `?role=` (the landing page's "Start buying" / "Start selling"); anything else is ignored. */
+export function preselectedRoles(role: string | undefined): RegistrableRole[] {
+  return role === 'Buyer' || role === 'Seller' ? [role] : [];
+}
 
 @Component({
   selector: 'app-register-page',
@@ -53,6 +61,7 @@ const ROLE_OPTIONS: readonly ChoiceOption<RegistrableRole>[] = [
     MatCheckboxModule,
     AlertBanner,
     AuthLayout,
+    BusinessTypeField,
     ChoiceCards,
     FormSection,
     PageHeader,
@@ -64,12 +73,17 @@ const ROLE_OPTIONS: readonly ChoiceOption<RegistrableRole>[] = [
   templateUrl: './register-page.html',
   styleUrl: './register-page.scss',
 })
-export class RegisterPage {
+export class RegisterPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** `?role=Buyer|Seller` preselects that role (the user can still change it). */
+  readonly role = input<string>();
+  /** `?returnUrl=`: where to go once the email is verified (e.g. back to a product to request a quote). */
+  readonly returnUrl = input<string>();
 
   protected readonly messages = MESSAGES;
   protected readonly roleOptions = ROLE_OPTIONS;
@@ -82,6 +96,8 @@ export class RegisterPage {
     roles: this.fb.control<RegistrableRole[]>([], Validators.required),
     fullName: ['', [Validators.required, Validators.maxLength(100)]],
     companyName: ['', [Validators.required, Validators.maxLength(150)]],
+    businessType: ['', Validators.required],
+    gstin: ['', gstinValidator],
     stateId: ['', Validators.required],
     cityId: [{ value: '', disabled: true }, Validators.required],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
@@ -92,6 +108,13 @@ export class RegisterPage {
     ],
     consentAccepted: [false, Validators.requiredTrue],
   });
+
+  ngOnInit(): void {
+    const roles = preselectedRoles(this.role());
+    if (roles.length) {
+      this.form.controls.roles.setValue(roles);
+    }
+  }
 
   protected error(field: keyof typeof this.form.controls): string | null {
     return controlError(this.form.controls[field], MESSAGES[field]);
@@ -107,11 +130,12 @@ export class RegisterPage {
     this.submitting.set(true);
     this.formError.set(null);
     this.auth
-      .register(this.form.getRawValue())
+      .register({ ...this.form.getRawValue(), gstin: normalizeGstin(this.form.controls.gstin.value) })
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         // No session yet: the account is created and a code is on its way to the email.
-        next: (response) => this.router.navigate(['/auth/verify-email'], { queryParams: { email: response.email } }),
+        next: (response) =>
+          this.router.navigate(['/auth/verify-email'], { queryParams: { email: response.email, returnUrl: this.returnUrl() || null } }),
         error: (err: unknown) => {
           this.formError.set(applyServerErrors(this.form, err));
           this.revealErrors();

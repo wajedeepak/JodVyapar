@@ -13,6 +13,7 @@
         * every deal (with its offers) they are part of, or that is about a demo product (a real
           buyer's quote request on a demo product goes too, because the product does)
         * reports made by a demo user, or about a demo product or demo deal
+        * admin audit-log entries about demo users, products or deals
         * images of those products (the rows; the files are listed so they can be deleted, see below)
         * activity events done BY a demo user, or ABOUT a demo user or demo product (e.g. a real
           buyer opening a demo product), so analytics start clean
@@ -85,8 +86,19 @@ WHERE ReporterUserId IN (SELECT Id FROM @DemoUsers)
    OR (TargetType = 'Deal' AND TargetId IN (SELECT Id FROM @DemoDeals));
 DECLARE @Reports int = @@ROWCOUNT;
 
+-- Admin audit entries about demo users, products or deals (the admins themselves are real accounts and stay).
+DELETE FROM dbo.AdminAuditLog
+WHERE TargetId IN (SELECT Id FROM @DemoUsers)
+   OR TargetId IN (SELECT Id FROM @DemoProducts)
+   OR TargetId IN (SELECT Id FROM @DemoDeals);
+
 -- Offers cascade with their deal.
 DELETE FROM dbo.Deals WHERE Id IN (SELECT Id FROM @DemoDeals);
+
+-- Verification documents uploaded by demo users. The files stay in private storage (random names, no
+-- database row points at them any more); delete the demo users' folders under PrivateFileStorage:RootPath if you want them gone.
+DELETE FROM dbo.VerificationDocuments WHERE UserId IN (SELECT Id FROM @DemoUsers);
+DECLARE @Documents int = @@ROWCOUNT;
 
 DELETE FROM dbo.ProductImages WHERE ProductId IN (SELECT Id FROM @DemoProducts);
 DECLARE @Images int = @@ROWCOUNT;
@@ -106,6 +118,7 @@ DECLARE @Left int =
     + (SELECT COUNT(*) FROM dbo.CompanyProfiles WHERE UserId IN (SELECT Id FROM @DemoUsers))
     + (SELECT COUNT(*) FROM dbo.UserRoles WHERE UserId IN (SELECT Id FROM @DemoUsers))
     + (SELECT COUNT(*) FROM dbo.EmailOtps WHERE UserId IN (SELECT Id FROM @DemoUsers))
+    + (SELECT COUNT(*) FROM dbo.VerificationDocuments WHERE UserId IN (SELECT Id FROM @DemoUsers))
     + (SELECT COUNT(*) FROM dbo.ActivityEvents WHERE ActorUserId IN (SELECT Id FROM @DemoUsers));
 
 IF @Left > 0
@@ -117,4 +130,4 @@ END;
 
 COMMIT TRANSACTION;
 PRINT CONCAT(N'Demo data removed: ', @Users, N' users, ', @Products, N' products, ', @Deals, N' deals, ',
-             @Images, N' image rows, ', @Reports, N' reports, ', @Events, N' activity events.');
+             @Images, N' image rows, ', @Documents, N' verification documents, ', @Reports, N' reports, ', @Events, N' activity events.');

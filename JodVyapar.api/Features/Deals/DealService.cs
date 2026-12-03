@@ -230,6 +230,47 @@ public sealed class DealService(
         });
 
     /// <summary>
+    /// POST /deals/{id}/outcome: either party of a Finalized deal reports what happened (409 DEAL_NOT_FINALIZED
+    /// otherwise). Last write wins, so the Version token is left alone; every change is logged as OutcomeSet with
+    /// the previous and new value. Setting the same outcome and reason again changes and logs nothing.
+    /// </summary>
+    public async Task<ServiceResult<DealDetailDto>> SetOutcomeAsync(Guid userId, Guid dealId, DealOutcomeRequest request, CancellationToken cancellationToken)
+    {
+        var deal = await Members(userId).FirstOrDefaultAsync(d => d.Id == dealId, cancellationToken);
+        if (deal is null)
+        {
+            return ServiceResult<DealDetailDto>.NotFound();
+        }
+
+        if (deal.Status != DealStatus.Finalized)
+        {
+            return ServiceResult<DealDetailDto>.Fail(ServiceProblem.Conflict(
+                DealErrorCodes.NotFinalized, "This deal isn't finalized.", "You can only report the outcome of a finalized deal."));
+        }
+
+        if (await ContactInfoFieldAsync(userId, ("reason", request.Reason), cancellationToken) is { } field)
+        {
+            return ServiceResult<DealDetailDto>.Invalid(field, ContactInfoFilter.Message);
+        }
+
+        var outcome = request.ParsedOutcome!.Value;
+        var previous = deal.Outcome;
+        if (previous != outcome || !string.Equals(deal.OutcomeReason, request.Reason, StringComparison.Ordinal))
+        {
+            deal.Outcome = outcome;
+            deal.OutcomeReason = request.Reason;
+            deal.OutcomeSetByUserId = userId;
+            deal.OutcomeSetAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            await activityLogger.LogAsync(
+                ActivityEventTypes.OutcomeSet, userId, ActivityTargetTypes.Deal, deal.Id, cancellationToken,
+                new { dealId = deal.Id, previous = previous.ToString(), outcome = outcome.ToString() });
+        }
+
+        return ServiceResult<DealDetailDto>.Ok((await DetailAsync(userId, dealId, cancellationToken))!);
+    }
+
+    /// <summary>
     /// Loads the deal (404 for non-members), checks the action against <see cref="DealRules"/> (409 with a
     /// code otherwise), applies it, saves with the concurrency token, then logs and notifies.
     /// </summary>
@@ -354,13 +395,19 @@ public sealed class DealService(
     }
 
     /// <summary>Quality and note must not carry contact details (including the author's own company name).</summary>
-    private async Task<string?> ContactInfoFieldAsync(Guid userId, string quality, string? note, CancellationToken cancellationToken)
+    private Task<string?> ContactInfoFieldAsync(Guid userId, string quality, string? note, CancellationToken cancellationToken) =>
+        ContactInfoFieldAsync(userId, cancellationToken, ("quality", quality), ("note", note));
+
+    private Task<string?> ContactInfoFieldAsync(Guid userId, (string Field, string? Value) text, CancellationToken cancellationToken) =>
+        ContactInfoFieldAsync(userId, cancellationToken, text);
+
+    private async Task<string?> ContactInfoFieldAsync(Guid userId, CancellationToken cancellationToken, params (string Field, string? Value)[] fields)
     {
         var companyName = await db.Set<CompanyProfile>().AsNoTracking()
             .Where(p => p.UserId == userId)
             .Select(p => p.CompanyName)
             .FirstOrDefaultAsync(cancellationToken);
-        return ContactInfoFilter.FirstOffendingField(companyName, ("quality", quality), ("note", note));
+        return ContactInfoFilter.FirstOffendingField(companyName, fields);
     }
 
     private Task LogAsync(string eventType, Guid actorId, Deal deal, int round, CancellationToken cancellationToken) =>

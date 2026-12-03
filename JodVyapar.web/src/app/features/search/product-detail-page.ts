@@ -1,10 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
-import { formatDate, productFacts } from '../../core/listings/listing-format';
+import { AuthService } from '../../core/auth/auth.service';
+import { formatDate, formatMoneyRange, productFacts } from '../../core/listings/listing-format';
+import { PublicCatalogService } from '../../core/public/public-catalog.service';
+import { SeoService } from '../../core/seo/seo.service';
 import { ProductDetail } from '../../core/search/search.models';
 import { SearchService } from '../../core/search/search.service';
 import { AlertBanner, Badge, EmptyState, SellerCard, Skeleton } from '../../shared/ui';
@@ -13,8 +16,10 @@ import { ReportButton } from '../deals/report';
 import { ListingDetailBase } from './listing-detail-base';
 
 /**
- * /products/:id: a product page opened from search results (read-only). The seller is anonymous until a
- * deal is finalized; sellers can preview their own products here.
+ * /products/:id: a product page opened from search results, Home, the landing page or the browse (read-only). The
+ * seller is anonymous until a deal is finalized; sellers can preview their own products here. Visitors (signed out)
+ * see it in the public layout, from the public catalogue, with "Sign in to request a quote"; `?quote=1` (the way
+ * back from signing in) opens the quote form for a Buyer.
  */
 @Component({
   selector: 'app-product-detail-page',
@@ -57,7 +62,7 @@ import { ListingDetailBase } from './listing-detail-base';
           @if (d.isOwn) {
             <a class="back" routerLink="/my/products"><mat-icon aria-hidden="true">arrow_back</mat-icon>My products</a>
           } @else {
-            <a class="back" routerLink="/search"><mat-icon aria-hidden="true">arrow_back</mat-icon>Back to search</a>
+            <a class="back" [routerLink]="back().link"><mat-icon aria-hidden="true">arrow_back</mat-icon>{{ back().label }}</a>
           }
 
           @if (d.isOwn) {
@@ -131,10 +136,10 @@ import { ListingDetailBase } from './listing-detail-base';
             <div class="owner">
               <app-seller-card [seller]="d.seller">
                 @if (!d.isOwn) {
-                  <app-request-quote-button [product]="d.product" />
+                  <app-request-quote-button [product]="d.product" [autoOpen]="quote() === '1'" />
                 }
               </app-seller-card>
-              @if (!d.isOwn) {
+              @if (!d.isOwn && auth.isLoggedIn()) {
                 <app-report-button targetType="Product" [targetId]="d.product.id" />
               }
             </div>
@@ -148,6 +153,19 @@ import { ListingDetailBase } from './listing-detail-base';
 })
 export class ProductDetailPage extends ListingDetailBase<ProductDetail> {
   private readonly search = inject(SearchService);
+  private readonly catalog = inject(PublicCatalogService);
+  private readonly seo = inject(SeoService);
+  protected readonly auth = inject(AuthService);
+
+  /** `?quote=1`: open the quote form (after signing in from this page). */
+  readonly quote = input<string>();
+
+  /** Buyers go back to their search; sellers and visitors to the browse (sellers have no search). */
+  protected readonly back = computed(() =>
+    this.auth.isLoggedIn() && this.auth.hasRole('Buyer')
+      ? { link: '/search', label: 'Back to search' }
+      : { link: '/browse', label: 'Browse products' },
+  );
 
   protected readonly selected = signal(0);
   protected readonly selectedImage = computed(() => {
@@ -165,10 +183,20 @@ export class ProductDetailPage extends ListingDetailBase<ProductDetail> {
 
   protected fetch(id: string): Observable<ProductDetail> {
     this.selected.set(0);
-    return this.search.getProduct(id);
+    return this.auth.isLoggedIn() ? this.search.getProduct(id) : this.catalog.product(id);
   }
 
   protected pageTitle(detail: ProductDetail): string {
+    this.seo.setDescription(productDescription(detail));
     return detail.product.title;
   }
+}
+
+/** "Turmeric powder, ₹140 – ₹180 per kg, minimum order 50 kg, from a seller in Chennai, Tamil Nadu. Request a quote on JodVyapar." */
+export function productDescription({ product, seller }: ProductDetail): string {
+  const price = formatMoneyRange(product.priceMin, product.priceMax);
+  return (
+    `${product.title}${price ? `, ${price} per ${product.unitSymbol}` : ''}, minimum order ${product.minOrderQty} ${product.unitSymbol}, ` +
+    `from a seller in ${seller.cityName}, ${seller.stateName}. Request a quote on JodVyapar.`
+  );
 }

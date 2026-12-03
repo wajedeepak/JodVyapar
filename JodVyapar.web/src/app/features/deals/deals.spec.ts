@@ -64,6 +64,8 @@ function deal(overrides: Partial<DealDetail> = {}): DealDetail {
       isGstinVerified: false,
       memberSince: '2026-03-01T00:00:00Z',
       contact: null,
+      hasGstin: false,
+      isDocumentsVerified: false,
     },
     currentTerms: { quantity: 100, pricePerUnit: 120, quality: 'Grade A', total: 12000, isBelowMoq: false },
     isMyTurn: true,
@@ -80,6 +82,7 @@ function deal(overrides: Partial<DealDetail> = {}): DealDetail {
     closedAt: null,
     lastActivityAt: '2026-11-18T10:00:00Z',
     createdAt: '2026-11-18T10:00:00Z',
+    outcome: { status: 'None', reason: null, setBy: null, isMine: false, setAt: null, canSet: false },
     ...overrides,
   };
 }
@@ -93,6 +96,7 @@ const finalized = deal({
   offers: [offer({ status: 'Accepted' })],
   finalizedAt: '2026-11-18T12:00:00Z',
   lastActivityAt: '2026-11-18T12:00:00Z',
+  outcome: { status: 'None', reason: null, setBy: null, isMine: false, setAt: null, canSet: true },
   counterparty: {
     ...deal().counterparty,
     contact: {
@@ -347,7 +351,10 @@ describe('DealsPage', () => {
     return { harness, http: TestBed.inject(HttpTestingController), el: harness.routeNativeElement as HTMLElement };
   }
 
-  const summary: DealSummary = { ...deal({ myRole: 'Buyer', isMyTurn: true, counterparty: { ...deal().counterparty, role: 'Seller' } }) };
+  const summary: DealSummary = {
+    ...deal({ myRole: 'Buyer', isMyTurn: true, counterparty: { ...deal().counterparty, role: 'Seller' } }),
+    outcome: 'None',
+  };
 
   it('starts on "Needs my action" and shows each deal anonymously with its terms and time left', async () => {
     const { http, el, harness } = await setup();
@@ -380,7 +387,7 @@ describe('DealsPage', () => {
     http.expectOne((r) => r.url === `${api}/deals`).flush({ items: [], page: 1, pageSize: 12, totalCount: 0 });
     harness.detectChanges();
 
-    Array.from(el.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')).find((b) => b.textContent?.includes('Closed'))!.click();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')).find((b) => b.textContent?.includes('Declined and expired'))!.click();
     await harness.fixture.whenStable();
     TestBed.tick();
 

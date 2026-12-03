@@ -47,11 +47,23 @@
     <app-form-section title="Your company">
       <app-text-field
         [control]="form.controls.companyName"
-        label="Company name"
+        label="Company or farm name"
         autocomplete="organization"
         [maxlength]="150"
         [errorMessages]="messages['companyName']"
       />
+
+      <div class="jv-grid-2">
+        <app-business-type-field [control]="form.controls.businessType" />
+        <app-text-field
+          [control]="form.controls.gstin"
+          label="GSTIN (optional)"
+          autocomplete="off"
+          [maxlength]="15"
+          hint="No GST? You can verify your business with documents later."
+          [errorMessages]="messages['gstin']"
+        />
+      </div>
 
       <app-state-city-fields [stateControl]="form.controls.stateId" [cityControl]="form.controls.cityId" />
     </app-form-section>
@@ -100,5 +112,5 @@
     />
   </form>
 
-  <p class="jv-form-footer">Already registered? <a routerLink="/auth/login">Sign in</a></p>
+  <p class="jv-form-footer">Already registered? <a routerLink="/auth/login" [queryParams]="{ returnUrl: returnUrl() || null }">Sign in</a></p>
 </app-auth-layout>

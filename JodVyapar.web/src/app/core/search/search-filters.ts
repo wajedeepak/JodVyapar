@@ -28,6 +28,7 @@ export function filtersFromParams(params: ParamMap): SearchFilters {
     cityId: stateId ? (params.get('cityId') ?? '') : '',
     priceMin,
     priceMax,
+    priceUnitId: params.get('priceUnitId') ?? '',
     sort: sort === 'newest' ? 'newest' : ('best' satisfies SearchSort),
   };
 }
@@ -41,18 +42,26 @@ export function filtersToParams(filters: SearchFilters): Params {
     cityId: (filters.stateId && filters.cityId) || null,
     priceMin: filters.priceMin,
     priceMax: filters.priceMax,
+    priceUnitId: filters.priceUnitId || null,
     sort: filters.sort === 'best' ? null : filters.sort,
   };
 }
 
-/** How many filters (not the text, not the sort) are set: category, location, price. */
-export function activeFilterCount(filters: SearchFilters): number {
-  return [filters.categoryId, filters.stateId, filters.priceMin !== null || filters.priceMax !== null].filter(Boolean).length;
+function hasPriceRange(filters: SearchFilters): boolean {
+  return filters.priceMin !== null || filters.priceMax !== null;
 }
 
-/** True when the user typed something or set a filter (otherwise there is nothing to search for). */
+/** How many filters (not the text, not the sort) are set: category, location, price (a range or a price unit). */
+export function activeFilterCount(filters: SearchFilters): number {
+  return [filters.categoryId, filters.stateId, hasPriceRange(filters) || !!filters.priceUnitId].filter(Boolean).length;
+}
+
+/**
+ * True when the user typed something or set a filter (otherwise there is nothing to search for). A price unit on
+ * its own isn't something to search for (the API treats it the same way).
+ */
 export function hasSearchInput(filters: SearchFilters): boolean {
-  return filters.q.trim().length > 0 || activeFilterCount(filters) > 0;
+  return filters.q.trim().length > 0 || !!filters.categoryId || !!filters.stateId || hasPriceRange(filters);
 }
 
 export function sameFilters(a: SearchFilters, b: SearchFilters): boolean {

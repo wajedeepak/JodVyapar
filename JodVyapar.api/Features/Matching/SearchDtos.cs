@@ -23,11 +23,17 @@ public sealed class SearchQuery : PageQuery
     public Guid? StateId { get; init; }
     public Guid? CityId { get; init; }
 
-    /// <summary>The buyer's budget range (per the product's unit).</summary>
+    /// <summary>The buyer's budget range: per <see cref="PriceUnitId"/> when given, otherwise per each product's own unit.</summary>
     public decimal? PriceMin { get; init; }
     public decimal? PriceMax { get; init; }
 
-    /// <summary>"best" (default) or "newest".</summary>
+    /// <summary>
+    /// Optional unit the price filter is per ("price per kg"). Products are compared per base unit, and products
+    /// in a unit of another group (or a unit with no conversion) are left out and counted in HiddenByUnitCount.
+    /// </summary>
+    public Guid? PriceUnitId { get; init; }
+
+    /// <summary>"best" (default; "relevance" is the same order, used by the public browse) or "newest".</summary>
     public string? Sort { get; init; }
 
     public MatchSort ParsedSort => string.Equals(Sort, "newest", StringComparison.OrdinalIgnoreCase) ? MatchSort.Newest : MatchSort.Best;
@@ -50,9 +56,10 @@ public sealed class SearchQueryValidator : AbstractValidator<SearchQuery>
             .Must((q, max) => max >= q.PriceMin).WithMessage("Maximum price can't be less than the minimum price.")
             .When(q => q.PriceMin is not null && q.PriceMax is not null);
         RuleFor(q => q.StateId).NotEmpty().WithMessage("Please choose a state.").When(q => q.CityId is not null);
+        RuleFor(q => q.PriceUnitId).NotEmpty().WithMessage("Please choose a unit.").When(q => q.PriceUnitId is not null);
         RuleFor(q => q.Sort)
-            .Must(s => s is null || s.Equals("best", StringComparison.OrdinalIgnoreCase) || s.Equals("newest", StringComparison.OrdinalIgnoreCase))
-            .WithMessage("Sort must be best or newest.");
+            .Must(s => s is null || s.Equals("best", StringComparison.OrdinalIgnoreCase) || s.Equals("relevance", StringComparison.OrdinalIgnoreCase) || s.Equals("newest", StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Sort must be best, relevance or newest.");
     }
 }
 
@@ -72,8 +79,11 @@ public sealed class MatchOpenedRequestValidator : AbstractValidator<MatchOpenedR
     }
 }
 
-/// <summary>One page of scored products.</summary>
-public sealed record SearchResultDto(IReadOnlyList<ProductCardDto> Items, int Page, int PageSize, int TotalCount);
+/// <summary>
+/// One page of scored products. HiddenByUnitCount: products that matched every other filter but were left out
+/// because their unit can't be converted to the chosen price unit (0 without a price unit).
+/// </summary>
+public sealed record SearchResultDto(IReadOnlyList<ProductCardDto> Items, int Page, int PageSize, int TotalCount, int HiddenByUnitCount = 0);
 
 /// <summary>
 /// How a buyer sees the seller of a product before a deal is finalized: location, verification and
@@ -84,7 +94,11 @@ public sealed record SellerSummaryDto(
     string StateName,
     bool IsEmailVerified,
     bool IsGstinVerified,
-    DateTime MemberSince);
+    DateTime MemberSince,
+    /// <summary>A GSTIN is on the profile ("GST provided"; the number itself is never sent).</summary>
+    bool HasGstin,
+    /// <summary>An admin approved the seller's business documents ("Documents verified"; never the document or its type).</summary>
+    bool IsDocumentsVerified);
 
 public sealed record MatchReasonDto(string Text, bool IsPositive);
 

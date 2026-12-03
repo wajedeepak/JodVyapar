@@ -24,13 +24,15 @@ import {
 
 import { errorMessage } from '../../core/forms/form-errors';
 import { formatMoneyRange } from '../../core/listings/listing-format';
-import { Category, City, ReferenceDataService, State } from '../../core/reference/reference-data.service';
+import { Category, City, ReferenceDataService, State, Unit } from '../../core/reference/reference-data.service';
 import { activeFilterCount, filtersFromParams, filtersToParams, hasSearchInput, sameFilters } from '../../core/search/search-filters';
-import { ProductCard, SEARCH_QUERY_MAX_LENGTH, SearchFilters, SearchResult, SearchSort } from '../../core/search/search.models';
+import { PublicSearchResult } from '../../core/public/public-catalog.models';
+import { PublicCatalogService } from '../../core/public/public-catalog.service';
+import { ProductCard, PublicProductCard, SEARCH_QUERY_MAX_LENGTH, SearchFilters, SearchResult, SearchSort } from '../../core/search/search.models';
 import { SearchService } from '../../core/search/search.service';
 import { EmptyState, PageHeader, ResultsList, ResultsStatus } from '../../shared/ui';
 import { openFilterSheet } from './filter-sheet';
-import { ProductResultCard } from './result-cards';
+import { ProductResultCard, PublicResultCard } from './result-cards';
 import { FilterValues, SearchFiltersForm } from './search-filters-form';
 
 const TEXT_DEBOUNCE_MS = 400;
@@ -47,20 +49,38 @@ interface Request {
   page: number;
 }
 
-type Outcome = { request: Request; result: SearchResult } | { request: Request; error: string };
+/** A page from the buyer search (scored) or the public browse (no scores). */
+type ResultPage = SearchResult | PublicSearchResult;
 
-/** "₹100 – ₹500", "From ₹100" or "Up to ₹500". */
-export function priceChipLabel(min: number | null, max: number | null): string {
+type Outcome = { request: Request; result: ResultPage } | { request: Request; error: string };
+
+/** "Price ₹100 – ₹500", "Price from ₹100" or "Price up to ₹500", plus " per kg" with a price unit ("Price per kg" alone). */
+export function priceChipLabel(min: number | null, max: number | null, unitSymbol?: string | null): string {
+  const per = unitSymbol ? ` per ${unitSymbol}` : '';
   if (min !== null && max !== null) {
-    return `Price ${formatMoneyRange(min, max)}`;
+    return `Price ${formatMoneyRange(min, max)}${per}`;
   }
-  return min !== null ? `Price from ${formatMoneyRange(min, null)}` : `Price up to ${formatMoneyRange(max, null)}`;
+  if (min === null && max === null) {
+    return `Price${per}`;
+  }
+  return (min !== null ? `Price from ${formatMoneyRange(min, null)}` : `Price up to ${formatMoneyRange(max, null)}`) + per;
+}
+
+/** "2 results hidden: different unit type" (null when nothing was hidden). */
+export function hiddenByUnitText(count: number): string | null {
+  if (count <= 0) {
+    return null;
+  }
+  return `${count} ${count === 1 ? 'result' : 'results'} hidden: different unit type`;
 }
 
 /**
  * /search: buyer product search (the route and the API both need the held Buyer role). Text and filters
  * live in the URL, so results can be refreshed and shared. With no text and no filters there is nothing
  * to search for, so it shows a "Search for what you need" prompt instead of calling the API.
+ *
+ * /browse (route data `browse: true`): the same page over the public catalogue, for visitors and sellers: no match
+ * scores, sort "Relevance" or "Newest", read-only cards, and with no text and no filters it lists the newest products.
  */
 @Component({
   selector: 'app-search-page',
@@ -76,6 +96,7 @@ export function priceChipLabel(min: number | null, max: number | null): string {
     PageHeader,
     ResultsList,
     ProductResultCard,
+    PublicResultCard,
     SearchFiltersForm,
   ],
   templateUrl: './search-page.html',
@@ -84,12 +105,15 @@ export function priceChipLabel(min: number | null, max: number | null): string {
 })
 export class SearchPage {
   private readonly search = inject(SearchService);
+  private readonly catalog = inject(PublicCatalogService);
   private readonly referenceData = inject(ReferenceDataService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly sheet = inject(MatBottomSheet);
 
   protected readonly maxLength = SEARCH_QUERY_MAX_LENGTH;
+  /** The public browse (no scores; an empty search lists the newest) instead of the buyer search. */
+  protected readonly isBrowse = this.route.snapshot.data['browse'] === true;
 
   protected readonly filters = toSignal(
     this.route.queryParamMap.pipe(map(filtersFromParams), distinctUntilChanged(sameFilters)),
@@ -98,8 +122,8 @@ export class SearchPage {
   protected readonly filterCount = computed(() => activeFilterCount(this.filters()));
   protected readonly hasInput = computed(() => hasSearchInput(this.filters()));
   protected readonly filterValues = computed<FilterValues>(() => {
-    const { categoryId, stateId, cityId, priceMin, priceMax } = this.filters();
-    return { categoryId, stateId, cityId, priceMin, priceMax };
+    const { categoryId, stateId, cityId, priceMin, priceMax, priceUnitId } = this.filters();
+    return { categoryId, stateId, cityId, priceMin, priceMax, priceUnitId };
   });
   /** Changes when the filters change, so the side panel restarts from the URL (e.g. after a chip is removed). */
   protected readonly panelKey = computed(() => JSON.stringify(this.filterValues()));
@@ -110,11 +134,12 @@ export class SearchPage {
   protected readonly loadError = signal<string | null>(null);
   protected readonly loadingMore = signal(false);
   protected readonly loadMoreError = signal<string | null>(null);
-  protected readonly products = signal<ProductCard[]>([]);
-  protected readonly lastResult = signal<SearchResult | null>(null);
+  protected readonly products = signal<PublicProductCard[]>([]);
+  protected readonly lastResult = signal<ResultPage | null>(null);
 
   protected readonly count = computed(() => this.products().length);
   protected readonly totalCount = computed(() => this.lastResult()?.totalCount ?? 0);
+  protected readonly hiddenNote = computed(() => hiddenByUnitText(this.lastResult()?.hiddenByUnitCount ?? 0));
   protected readonly resultSummary = computed(() => {
     const total = this.totalCount();
     return total === 1 ? '1 result' : `${total} results`;
@@ -195,7 +220,7 @@ export class SearchPage {
         this.navigate({ ...filters, stateId: '', cityId: '' });
         break;
       case 'price':
-        this.navigate({ ...filters, priceMin: null, priceMax: null });
+        this.navigate({ ...filters, priceMin: null, priceMax: null, priceUnitId: '' });
         break;
     }
   }
@@ -203,7 +228,12 @@ export class SearchPage {
   /** Clears the text and every filter (keeps the sort). */
   protected clearAll(): void {
     this.text.setValue('', { emitEvent: false });
-    this.navigate({ ...this.filters(), q: '', categoryId: '', stateId: '', cityId: '', priceMin: null, priceMax: null });
+    this.navigate({ ...this.filters(), q: '', categoryId: '', stateId: '', cityId: '', priceMin: null, priceMax: null, priceUnitId: '' });
+  }
+
+  /** "Show all units": drops the price unit, so products in other unit types come back. */
+  protected clearPriceUnit(): void {
+    this.navigate({ ...this.filters(), priceUnitId: '' });
   }
 
   protected setSort(sort: SearchSort): void {
@@ -230,7 +260,7 @@ export class SearchPage {
     this.loadError.set(null);
     this.loadingMore.set(false);
     this.loadMoreError.set(null);
-    if (!hasSearchInput(filters)) {
+    if (!this.isBrowse && !hasSearchInput(filters)) {
       // Nothing to search for: show the prompt (the API would return an empty page anyway).
       this.products.set([]);
       this.lastResult.set(null);
@@ -241,8 +271,13 @@ export class SearchPage {
     this.requests.next({ filters, page: 1 });
   }
 
-  private fetch({ filters, page }: Request): Observable<SearchResult> {
-    return this.search.searchProducts(filters, page);
+  private fetch({ filters, page }: Request): Observable<ResultPage> {
+    return this.isBrowse ? this.catalog.search(filters, page) : this.search.searchProducts(filters, page);
+  }
+
+  /** A buyer search result with its match (null on the browse page, whose cards have none). */
+  protected scored(product: PublicProductCard): ProductCard | null {
+    return 'match' in product ? (product as ProductCard) : null;
   }
 
   private show(outcome: Outcome): void {
@@ -279,8 +314,9 @@ export class SearchPage {
       categories: this.referenceData.getCategories().pipe(catchError(() => of<Category[]>([]))),
       states: this.referenceData.getStates().pipe(catchError(() => of<State[]>([]))),
       cities: filters.stateId ? this.referenceData.getCities(filters.stateId).pipe(catchError(() => of<City[]>([]))) : of<City[]>([]),
+      units: filters.priceUnitId ? this.referenceData.getUnits().pipe(catchError(() => of<Unit[]>([]))) : of<Unit[]>([]),
     }).pipe(
-      map(({ categories, states, cities }) => {
+      map(({ categories, states, cities, units }) => {
         const chips: FilterChip[] = [];
         if (filters.categoryId) {
           const parent = categories.find((c) => c.id === filters.categoryId);
@@ -292,8 +328,9 @@ export class SearchPage {
           const city = cities.find((c) => c.id === filters.cityId)?.name;
           chips.push({ key: 'location', label: city ? `${city}, ${state}` : state });
         }
-        if (filters.priceMin !== null || filters.priceMax !== null) {
-          chips.push({ key: 'price', label: priceChipLabel(filters.priceMin, filters.priceMax) });
+        if (filters.priceMin !== null || filters.priceMax !== null || filters.priceUnitId) {
+          const unit = units.find((u) => u.id === filters.priceUnitId)?.symbol ?? (filters.priceUnitId ? 'unit' : null);
+          chips.push({ key: 'price', label: priceChipLabel(filters.priceMin, filters.priceMax, unit) });
         }
         return chips;
       }),

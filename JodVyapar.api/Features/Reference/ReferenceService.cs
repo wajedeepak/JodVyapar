@@ -26,7 +26,7 @@ public sealed class ReferenceService(AppDbContext db)
             .AsNoTracking()
             .Where(u => u.IsActive)
             .OrderBy(u => u.SortOrder).ThenBy(u => u.Name)
-            .Select(u => new UnitDto(u.Id, u.Name, u.Symbol))
+            .Select(u => new UnitDto(u.Id, u.Name, u.Symbol, u.UnitGroup))
             .ToListAsync(cancellationToken);
 
     /// <summary>Active top-level categories with their active subcategories.</summary>

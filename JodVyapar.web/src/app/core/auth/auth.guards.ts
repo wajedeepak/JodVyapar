@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, CanDeactivateFn, Router } from '@angular/router';
+import { CanActivateFn, CanDeactivateFn, CanMatchFn, Router } from '@angular/router';
 
 import { UserRole } from './auth.models';
 import { AuthService } from './auth.service';
@@ -13,6 +13,12 @@ export const authGuard: CanActivateFn = (_route, state) => {
     : router.createUrlTree(['/auth/login'], { queryParams: { returnUrl: state.url } });
 };
 
+/**
+ * Matches only for signed-out visitors: the public layout's routes ("/", /browse, /products/:id). For a signed-in user
+ * it doesn't match, so the router goes on to the app shell's routes for the same URLs (Home or /admin, and so on).
+ */
+export const visitorMatch: CanMatchFn = () => !inject(AuthService).isLoggedIn();
+
 /** Only signed-out users (login/register); signed-in users go home. */
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
@@ -21,8 +27,8 @@ export const guestGuard: CanActivateFn = () => {
 };
 
 /**
- * Only signed-in users holding one of the given roles (held roles, never the active mode).
- * Others see the 403 page. Use after authGuard or on its own.
+ * Only signed-in users holding one of the given roles (held roles, never the active mode). An admin-only
+ * account is sent to /admin (its home); anyone else without the role sees the 403 page.
  */
 export function roleGuard(...roles: UserRole[]): CanActivateFn {
   return (_route, state) => {
@@ -31,9 +37,18 @@ export function roleGuard(...roles: UserRole[]): CanActivateFn {
     if (!auth.isLoggedIn()) {
       return router.createUrlTree(['/auth/login'], { queryParams: { returnUrl: state.url } });
     }
-    return auth.hasRole(...roles) ? true : router.createUrlTree(['/forbidden']);
+    if (auth.hasRole(...roles)) {
+      return true;
+    }
+    return router.createUrlTree([auth.isAdminOnly() ? '/admin' : '/forbidden']);
   };
 }
+
+/** Home for marketplace users; an admin-only account has no Home, so the root URL opens /admin. */
+export const marketplaceHomeGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isAdminOnly() ? inject(Router).createUrlTree(['/admin']) : true;
+};
 
 /** A page that can hold unsaved edits. */
 export interface HasUnsavedChanges {

@@ -8,7 +8,8 @@ public sealed record CityDto(Guid Id, Guid StateId, string Name);
 
 public sealed record CategoryDto(Guid Id, string Name, string Slug, IReadOnlyList<CategoryDto> Children);
 
-public sealed record UnitDto(Guid Id, string Name, string Symbol);
+/// <summary>Group is Mass, Volume, Length, Area, Count or null (no conversion). Prices convert only within a group.</summary>
+public sealed record UnitDto(Guid Id, string Name, string Symbol, string? Group);
 
 public sealed class CityQuery
 {

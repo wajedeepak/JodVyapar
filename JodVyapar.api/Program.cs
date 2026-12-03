@@ -6,6 +6,7 @@ using JodVyapar.Api.Common.Errors;
 using JodVyapar.Api.Common.RateLimiting;
 using JodVyapar.Api.Common.Storage;
 using JodVyapar.Api.Common.Validation;
+using JodVyapar.Api.Features.Admin;
 using JodVyapar.Api.Features.Catalog;
 using JodVyapar.Api.Features.Deals;
 using JodVyapar.Api.Features.Identity;
@@ -50,15 +51,21 @@ builder.Services.AddAppRateLimiting();
 builder.Services.AddIdentityFeature(builder.Configuration);
 builder.Services.AddScoped<ReferenceService>();
 builder.Services.AddScoped<ProfileService>();
+builder.Services.AddScoped<VerificationDocumentService>();
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 builder.Services.AddScoped<ListingReferenceChecker>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddMatchingFeature(builder.Configuration);
 builder.Services.AddDealsFeature(builder.Configuration);
+builder.Services.AddAdminFeature();
 
 // Uploaded files. To move to Azure Blob, register a different IFileStorage here (see IFileStorage).
 builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection(FileStorageOptions.SectionName));
 builder.Services.AddSingleton<IFileStorage, LocalDiskFileStorage>();
+
+// Private files (verification documents), in their own folder and never on a public route (see IPrivateFileStorage).
+builder.Services.Configure<PrivateFileStorageOptions>(builder.Configuration.GetSection(PrivateFileStorageOptions.SectionName));
+builder.Services.AddSingleton<IPrivateFileStorage, LocalDiskPrivateFileStorage>();
 
 // CORS for the Angular dev server (origins configurable via Cors:AllowedOrigins).
 const string CorsPolicy = "Frontend";
@@ -85,11 +92,16 @@ builder.Services.AddSwaggerGen(options =>
     options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearerScheme] = [] });
 });
 
+// QuestPDF (deal summary PDFs). Community licence: free for businesses under USD 1M annual gross revenue
+// (https://www.questpdf.com/license/); switch to LicenseType.Professional before the company passes that.
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+
 var app = builder.Build();
 
+// Request logging goes first so it records the status the client actually got (after the exception handler).
+app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment())
 {
@@ -103,8 +115,10 @@ else
 }
 
 app.UseCors(CorsPolicy);
-app.UseRateLimiter();
 app.UseAuthentication();
+
+// After authentication: the public catalogue limits visitors by IP but not signed-in users.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -113,6 +127,11 @@ app.MapControllers();
 if (LocalDiskFileStorage.ResolveRoot(app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value, app.Environment.ContentRootPath) is null)
 {
     app.Logger.LogWarning("Image uploads will fail: {Message}", LocalDiskFileStorage.MissingRootMessage);
+}
+
+if (LocalDiskPrivateFileStorage.ResolveRoot(app.Services.GetRequiredService<IOptions<PrivateFileStorageOptions>>().Value, app.Environment.ContentRootPath) is null)
+{
+    app.Logger.LogWarning("Verification document uploads will fail: {Message}", LocalDiskPrivateFileStorage.MissingRootMessage);
 }
 
 // Creates the admin user only; it never creates tables.
