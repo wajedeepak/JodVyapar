@@ -124,7 +124,8 @@ public sealed class AdminTests(ApiFactory factory)
         var login = await _client.PostAsJsonAsync("/api/v1/auth/login", new { email = seller.User.Email, password = TestAccounts.Password });
         Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
         Assert.Equal(AccountSuspendedException.Code, await TestAccounts.ProblemCodeAsync(login));
-        Assert.Contains("This account has been suspended. Contact support.", await login.Content.ReadAsStringAsync());
+        // The message names the support address (App:SupportEmail), so a suspended user knows whom to contact.
+        Assert.Contains("This account has been suspended. Contact support at support@jodvyapar.com.", await login.Content.ReadAsStringAsync());
 
         // Products leave search and product pages.
         var search = await ReadAsync<SearchResultDto>(await SendAsync(HttpMethod.Get, "/api/v1/search/products?q=suspendtest", buyer.AccessToken));

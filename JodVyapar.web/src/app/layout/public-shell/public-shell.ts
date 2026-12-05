@@ -5,8 +5,8 @@ import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@ang
 
 import { LogoMark } from '../../shared/ui/logo-mark/logo-mark';
 
-/** Placeholder until the business address and support inbox are decided. */
-export const CONTACT_EMAIL = 'support@jodvyapar.example';
+/** The support inbox (also App:SupportEmail on the API, shown in the "account suspended" message). */
+export const CONTACT_EMAIL = 'support@jodvyapar.com';
 
 /**
  * The layout for signed-out visitors: the landing page "/", /browse and /products/:id. A simple top bar (logo,

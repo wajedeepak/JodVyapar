@@ -8,6 +8,7 @@ namespace JodVyapar.Api.Common.Errors;
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     IHostEnvironment environment,
+    Microsoft.Extensions.Options.IOptions<AppOptions> appOptions,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -19,7 +20,7 @@ public sealed class GlobalExceptionHandler(
             {
                 Status = StatusCodes.Status403Forbidden,
                 Title = "Account suspended.",
-                Detail = AccountSuspendedException.UserMessage,
+                Detail = AccountSuspendedException.MessageWithContact(appOptions.Value.SupportEmail),
             };
             suspended.Extensions["code"] = AccountSuspendedException.Code;
             return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = suspended });
@@ -52,7 +53,9 @@ public sealed class GlobalExceptionHandler(
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
-            Exception = exception,
+            // Development only: in production the response has a generic title and the requestId, never the
+            // exception's message or stack (those go to the log).
+            Exception = environment.IsDevelopment() ? exception : null,
             ProblemDetails = new ProblemDetails
             {
                 Status = status,

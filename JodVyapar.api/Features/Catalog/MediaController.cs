@@ -27,7 +27,17 @@ public sealed class MediaController(AppDbContext db, IFileStorage fileStorage) :
             .Select(i => new { i.StoragePath, i.ContentType })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var content = image is null ? null : await fileStorage.OpenReadAsync(image.StoragePath, cancellationToken);
+        Stream? content = null;
+        try
+        {
+            content = image is null ? null : await fileStorage.OpenReadAsync(image.StoragePath, cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            // The storage refuses a path outside its folder (only paths the API stored are ever read). Treat as missing.
+            content = null;
+        }
+
         if (content is null)
         {
             return NotFound();

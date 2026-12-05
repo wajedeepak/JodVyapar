@@ -36,7 +36,8 @@
               "includePaths": [
                 "src/styles"
               ]
-            }
+            },
+            "outputPath": "dist/JodVyapar.web"
           },
           "configurations": {
             "production": {
@@ -52,7 +53,10 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "sourceMap": false,
+              "optimization": true,
+              "extractLicenses": true
             },
             "development": {
               "optimization": false,

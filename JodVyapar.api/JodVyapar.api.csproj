@@ -26,4 +26,10 @@
     <None Include="Assets\Fonts\OFL.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Never published: the example is documentation, and real production settings live only on the server. -->
+    <Content Update="appsettings.Production.example.json" CopyToPublishDirectory="Never" CopyToOutputDirectory="Never" />
+    <Content Update="appsettings.Production.json" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>

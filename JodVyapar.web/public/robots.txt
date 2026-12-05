@@ -9,4 +9,4 @@ Disallow: /profile
 Disallow: /my/
 Disallow: /search
 
-Sitemap: https://www.jodvyapar.example/sitemap.xml
+Sitemap: https://jodvyapar.com/sitemap.xml

@@ -249,12 +249,12 @@ public static class DealSummaryPdf
 
     private static bool RegisterFonts()
     {
-        QuestPDF.Settings.UseEnvironmentFonts = false;
+        QuestPDF.Settings.UseSystemFonts = false;
         var assembly = typeof(DealSummaryPdf).Assembly;
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
-            QuestPDF.Drawing.FontManager.RegisterFont(stream);
+            QuestPDF.Drawing.FontManager.RegisterFontFromStream(stream);
         }
 
         return true;

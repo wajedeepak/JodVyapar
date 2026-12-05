@@ -8,5 +8,8 @@ public sealed class AppOptions
     /// <summary>The Angular app's base URL, without a trailing slash (e.g. https://jodvyapar.com).</summary>
     public string WebBaseUrl { get; set; } = "";
 
+    /// <summary>Where users can ask for help, e.g. in the "account suspended" message.</summary>
+    public string SupportEmail { get; set; } = "";
+
     public string Link(string path) => $"{WebBaseUrl.TrimEnd('/')}/{path.TrimStart('/')}";
 }

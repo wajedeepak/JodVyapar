@@ -23,4 +23,8 @@ public sealed class RoleProbeController : ControllerBase
     [HttpGet("admin")]
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
     public IActionResult Admin() => Ok();
+
+    /// <summary>No [Authorize] and no [AllowAnonymous]: the fallback policy must still require a signed-in user.</summary>
+    [HttpGet("unmarked")]
+    public IActionResult Unmarked() => Ok();
 }

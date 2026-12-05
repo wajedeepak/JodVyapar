@@ -34,7 +34,15 @@ simple and avoid over-engineering. Anything that doesn't serve the core journey 
   extend `DEMO_RemoveData.sql` in the same change.
 - Secrets (JWT key, SMTP password, admin seed password, connection strings with passwords) come from
   user-secrets locally and environment variables on servers, never committed. Remember user-secrets
-  override appsettings in Development.
+  override appsettings in Development. SMTP host, username and sender are no longer in appsettings.json: set them in
+  user-secrets to send real mail locally. Server settings: app pool environment variables or a git-ignored
+  `appsettings.Production.json` (template: `appsettings.Production.example.json`). Outside Development the API
+  refuses to start while a required setting is missing (`ProductionConfigurationCheck`); add a new required setting
+  there.
+- Deny by default: a global `AuthorizeFilter` means every action needs a signed-in user unless it has
+  `[AllowAnonymous]` (auth, reference, public, media, health). New anonymous endpoints must say so explicitly.
+- Every response carries `X-Request-Id`, every ProblemDetails a `requestId`, and every log line `(RequestId)`.
+  Production errors never include exception messages or stacks.
 - Auth codes (email verification, login OTP, password reset): 6 digits, hashed at rest, 10-minute
   expiry, single use, 5 attempts, resend cooldown and hourly caps. Anonymous endpoints never reveal
   whether an email exists. Never log codes.
@@ -255,12 +263,34 @@ Done:
   "Sign in to request a quote" and the `?quote=1` return that opens the form, Register `?role=` and `returnUrl`,
   `DiscoverySections` on Home (both modes), `SeoService` (meta descriptions), `robots.txt` and `sitemap.xml`
   (placeholder host).
+- Pilot hardening (Dec 2026), no new features:
+  - Security headers: nosniff, `X-Frame-Options: DENY`, `Referrer-Policy`; HSTS in production. No CSP yet.
+  - Request id on responses, errors and logs; deny-by-default `AuthorizeFilter`.
+  - Forwarded headers only from `ReverseProxy:KnownProxies`/`KnownNetworks`; every rate limit is in configuration.
+  - `ProductionConfigurationCheck` at startup. Storage may be a subfolder of the API folder (`App_Data/uploads`,
+    `App_Data/private`) for shared hosting; it logs a warning to keep `App_Data` on updates.
+  - `GET health` (liveness) and `GET health/ready` (database plus both storage folders, `Ok`/`Failed` only).
+  - Serilog files in `Logs:Folder` (daily, `Logs:RetainedFileCount`).
+  - `UseFullRequestPath` lets the API run as an IIS application at `/api`.
+  - The media endpoint returns 404 for any stored path outside its folder.
+  - `App:SupportEmail` is shown in the suspension message.
+  - `Database/server/CreateAppLogin.sql` (least-privilege login, checked with `EXECUTE AS` on a copy of the schema)
+    and `Database/Backup-and-restore.md`.
+  - Angular: `deploy/web.config` (NOT in the build output, so it can't overwrite a site's own web.config; HTTPS
+    redirect, client routes to index.html except /api, index.html no-cache,
+    hashed assets 1 year, the same headers), production build without source maps.
+  - Live hosting is layout C in DEPLOYMENT.md §11 (shared hosting: API in `api\`, published with
+    `-p:UseAppHost=false`, the site's own root web.config, settings in `appsettings.Production.json`).
+  - `logs\startup-error-*.txt` (`StartupFailureLog`) records why the API couldn't start.
+  - `DEPLOYMENT.md` (runbook, layout: one site with the API as the `/api` application, launch checklist, Azure later).
+  - Tests: `HardeningTests`, `HealthTests`, `Deals/DealIdentityTests` (identity hidden in every response and email
+    until Finalized).
 - Schema is at `Database/09_...sql`.
 
 Placeholders ("Coming soon"): none.
 
-Next, in order: Dashboard with real data, hardening and deployment. Before launch: replace the placeholder host in
-`public/robots.txt` and `public/sitemap.xml` and the contact address in `PublicShell`. Angular unit tests
+Next, in order: deployment of the pilot (DEPLOYMENT.md), then Dashboard with real data. Deferred hardening: Content
+Security Policy, job locking for more than one instance, an index and performance review, log retention tuning. Angular unit tests
 need `NODE_OPTIONS=--no-experimental-webstorage` on Node 26 (see Commands); `vitest-base.config.ts` (loaded through
 `runnerConfig` in angular.json) raises the test timeout to 20 s because cold-start tests passed 5 s on a busy machine.
 

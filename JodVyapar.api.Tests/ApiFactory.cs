@@ -38,6 +38,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Otp:HmacKey", "integration-tests-otp-hmac-key-not-a-real-secret-0123456789");
         builder.UseSetting("Email:Provider", "Smtp");
         builder.UseSetting("Email:Smtp:Host", "localhost");
+        builder.UseSetting("Email:Smtp:FromAddress", "tests@example.com");
         builder.UseSetting("FileStorage:RootPath", UploadRoot);
         builder.UseSetting("PrivateFileStorage:RootPath", PrivateRoot);
 

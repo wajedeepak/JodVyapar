@@ -9,6 +9,12 @@ public sealed class AccountSuspendedException(Guid userId) : Exception($"User {u
 {
     public const string Code = "ACCOUNT_SUSPENDED";
     public const string UserMessage = "This account has been suspended. Contact support.";
+
+    /// <summary>The message with the support address (App:SupportEmail) when one is configured.</summary>
+    public static string MessageWithContact(string? supportEmail) =>
+        string.IsNullOrWhiteSpace(supportEmail)
+            ? UserMessage
+            : $"This account has been suspended. Contact support at {supportEmail.Trim()}.";
 }
 
 /// <summary>

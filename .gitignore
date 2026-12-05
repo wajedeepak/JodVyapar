@@ -12,3 +12,6 @@ JodVyapar.api/logs/
 
 # Uploaded files when FileStorage:RootPath is relative (e.g. App_Data/uploads)
 JodVyapar.api/App_Data/
+
+# Server-only production settings (secrets). Commit appsettings.Production.example.json instead.
+appsettings.Production.json

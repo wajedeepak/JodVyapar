@@ -70,6 +70,16 @@ fresh database never has it, and `06` removes it from databases built with the o
 - The API tests build their database from every numbered script in this folder, in order, so a
   script that doesn't match the mapping fails the test run.
 
+## Server setup (`server/`) and backups
+
+| File | What it does |
+|---|---|
+| `server/CreateAppLogin.sql` | Creates the API's least-privilege SQL login and database user: `db_datareader`, `db_datawriter` and `EXECUTE` only (no `db_owner`, no DDL). Run once per server by an administrator, after the numbered scripts, in SQLCMD mode with `DatabaseName`, `AppLogin` and `AppPassword`. Idempotent. Not numbered, so the tests and the normal run order never run it |
+| `Backup-and-restore.md` | Nightly full plus 6-hourly differential backups, an off-server copy, a monthly **test restore**, and a real restore |
+
+The numbered scripts are always run by an administrator login, never by the app's login (which can't change the
+schema). See DEPLOYMENT.md for the whole server setup.
+
 ## Demo data (`demo/`)
 
 For trying buyer search locally, or for a client demo on a real server. **Remove it before
